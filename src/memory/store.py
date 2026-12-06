@@ -6,12 +6,16 @@ releases ownership on errors and cancellation; no sessions expire automatically.
 
 import uuid
 
+from pydantic import JsonValue
 from typing import TYPE_CHECKING
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import field, dataclass
-from pydantic import JsonValue
+from dataclasses import (
+    field,
+    dataclass,
+)
 
+from src.config.constants import RUNTIME
 from src.memory.models import (
     ChatMessage,
     PlayerProfile,
@@ -69,10 +73,13 @@ class SessionStore:
     ) -> PlayerProfile:
         """Apply explicit fields atomically after validating the complete profile."""
         session: PlayerSession = self.read_session(session_id)
-        values: dict[str, JsonValue] = session.profile.model_dump(mode="json")
+        values: dict[str, JsonValue] = session.profile.model_dump(
+            mode=RUNTIME.serialization.JSON.value
+        )
         values.update(changes)
         profile: PlayerProfile = PlayerProfile.model_validate(values)
-        session.analysis_stale = bool(session.assessments) and profile != session.profile
+        if session.assessments and profile != session.profile:
+            session.analysis_stale = True
         session.profile = profile
         return profile
 
@@ -114,7 +121,11 @@ class SessionStore:
         session: PlayerSession = self.read_session(session_id)
         if session.draft is None:
             raise ValueError("No introduction has been prepared yet")
-        session.draft = session.draft.model_copy(update={
-            "subject": subject, "body": body, "user_edited": True,
-        })
+        session.draft = session.draft.model_copy(
+            update={
+                "subject": subject,
+                "body": body,
+                RUNTIME.fields.USER_EDITED: True,
+            }
+        )
         return session.draft

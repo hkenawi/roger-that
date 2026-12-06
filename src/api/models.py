@@ -4,19 +4,23 @@ Browser responses expose confirmed player data and completed tool calls. They do
 not expose SDK history, rejected candidates, hidden reasoning, or critic feedback."""
 
 from dataclasses import dataclass
-from pydantic import Field, BaseModel, JsonValue
+from pydantic import (
+    Field,
+    BaseModel,
+    JsonValue,
+)
 
 from src.agents.models import TurnOutcome
-from src.agents.runner import RecruitingTurnRunner
 from src.memory.store import SessionStore
+from src.agents.runner import RecruitingTurnRunner
+from src.recruiting_data.models import RecruitingDataset
+from src.recruiting_data.lookups import ProgramComparison
 from src.memory.models import (
     ChatMessage,
     PlayerProfile,
     ToolCallRecord,
     IntroductionDraft,
 )
-from src.recruiting_data.models import RecruitingDataset
-from src.recruiting_data.lookups import ProgramComparison
 
 
 @dataclass

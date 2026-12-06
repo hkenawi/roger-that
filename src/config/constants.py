@@ -17,6 +17,7 @@ class EnvironmentKey(StrEnum):
     PUBLIC_KEY = "LANGFUSE_PUBLIC_KEY"
     SECRET_KEY = "LANGFUSE_SECRET_KEY"
     BASE_URL = "LANGFUSE_BASE_URL"
+    LOCAL_PRICE_MAP = "LITELLM_LOCAL_MODEL_COST_MAP"
 
 
 class ReviewStatus(StrEnum):
@@ -36,6 +37,35 @@ class AnswerKind(StrEnum):
     INTRODUCTION = "introduction"
 
 
+class SerializationMode(StrEnum):
+    """Identify the supported transport serialization mode."""
+
+    JSON = "json"
+
+
+class MessageRole(StrEnum):
+    """Identify visible and SDK conversation roles."""
+
+    USER = "user"
+    ASSISTANT = "assistant"
+
+
+class SharedField(StrEnum):
+    """Identify cross-module structured data fields."""
+
+    PROFILE = "profile"
+    PROGRAM_ID = "program_id"
+    SCHOOL_QUERY = "school_query"
+    USER_EDITED = "user_edited"
+
+
+class UnknownAnswer(StrEnum):
+    """Preserve explicit unknown/undecided answers without inventing facts."""
+
+    UNKNOWN = "unknown"
+    UNDECIDED = "undecided"
+
+
 @dataclass(frozen=True)
 class RuntimeConstants:
     """Group scoped enums and immutable application limits."""
@@ -43,6 +73,15 @@ class RuntimeConstants:
     environment: type[EnvironmentKey] = EnvironmentKey
     review: type[ReviewStatus] = ReviewStatus
     answers: type[AnswerKind] = AnswerKind
+    serialization: type[SerializationMode] = SerializationMode
+    roles: type[MessageRole] = MessageRole
+    fields: type[SharedField] = SharedField
+    unknowns: type[UnknownAnswer] = UnknownAnswer
+    application_name: str = "Roger"
+    instruction_filename: str = "instructions.md"
+    deadline_error: str = (
+        "Analysis deadline must be greater than 0 and at most 120 seconds"
+    )
     feedback_limit: int = 3
     recommendation_limit: int = 5
     maximum_analysis_seconds: float = 120.0

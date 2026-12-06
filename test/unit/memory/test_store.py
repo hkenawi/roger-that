@@ -5,14 +5,18 @@ there is no database, expiration process, or mock of internal state."""
 
 import pytest
 
-from src.memory.store import SessionStore, SessionBusy
+from src.memory.store import PlayerSession
+from src.memory.store import (
+    SessionBusy,
+    SessionStore,
+)
 
 
 def test_profiles_are_isolated_and_busy_ownership_is_always_released() -> None:
     """An invalid edit or interrupted operation must not corrupt another session."""
     store: SessionStore = SessionStore()
-    first = store.create_session()
-    second = store.create_session()
+    first: PlayerSession = store.create_session()
+    second: PlayerSession = store.create_session()
     store.update_profile(first.id, {"name": "Jordan", "annual_budget": 25000})
     assert store.read_session(second.id).profile.name is None
     with pytest.raises(ValueError):
@@ -27,3 +31,24 @@ def test_profiles_are_isolated_and_busy_ownership_is_always_released() -> None:
     with store.own_operation(first.id):
         assert store.read_session(first.id).busy
     assert not store.read_session(first.id).busy
+
+
+def test_unchanged_profile_edit_cannot_clear_an_outdated_assessment() -> None:
+    """A second save must still offer reanalysis after an actual earlier change."""
+    from src.memory.models import AssessmentSnapshot
+
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    session.assessments.append(
+        AssessmentSnapshot(
+            profile=session.profile.model_copy(deep=True),
+            answer="Earlier answer",
+            program_ids=[],
+            evidence=[],
+        )
+    )
+    store.update_profile(session.id, {"annual_budget": 40000})
+    assert session.analysis_stale
+    store.update_profile(session.id, {"annual_budget": 40000})
+    assert session.analysis_stale
+    assert session.assessments[0].profile.annual_budget is None

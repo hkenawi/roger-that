@@ -4,10 +4,19 @@ Rejected candidates and critic feedback stay internal. The public turn result
 contains only an accepted candidate or an honest failure status, plus completed
 tool calls for inspection rather than model reasoning."""
 
-from pydantic import Field, BaseModel
+from pydantic import (
+    Field,
+    BaseModel,
+)
 
-from src.config.constants import AnswerKind, ReviewStatus
-from src.memory.models import ToolCallRecord, IntroductionDraft
+from src.config.constants import (
+    AnswerKind,
+    ReviewStatus,
+)
+from src.memory.models import (
+    ToolCallRecord,
+    IntroductionDraft,
+)
 
 
 class AgentCandidate(BaseModel):

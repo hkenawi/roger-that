@@ -104,7 +104,13 @@ function renderPrograms() {
     card.append(element("p", "muted", `Singles vs No. 1 / 3 / 6 benchmarks: ${delta(ratings.singles_minus_first)} / ${delta(ratings.singles_minus_third)} / ${delta(ratings.singles_minus_sixth)}. Doubles vs roster median: ${delta(ratings.doubles_minus_roster_median)}.`));
     card.append(element("p", "muted", "No match histories or confirmed future roster changes. These differences do not predict lineup places."));
     const button = element("button", "secondary", state.session.shortlist.some(entry => entry.program_id === program.id) ? "Saved to shortlist ✓" : "Save to shortlist +");
-    button.addEventListener("click", () => mutate(`/shortlist/${program.id}`, "PUT", {notes: ""}));
+    button.addEventListener("click", () => {
+      if (state.session.shortlist.some(entry => entry.program_id === program.id)) {
+        notice("This program is already saved. Edit its notes in your shortlist.");
+        return;
+      }
+      mutate(`/shortlist/${program.id}`, "PUT", {notes: ""});
+    });
     card.append(button);
     container.append(card);
   });

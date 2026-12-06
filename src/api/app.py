@@ -6,20 +6,34 @@ optional tracing exports in the background and never gates a chat response."""
 import asyncio
 
 from pathlib import Path
+from langfuse import Langfuse
+from fastapi import (
+    FastAPI,
+    Request,
+)
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from fastapi import Request, FastAPI
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
+)
 
-from src.config import load_settings, ApplicationSettings
-from src.memory.store import SessionBusy, SessionStore
-from src.observability import configure_tracing
-from src.recruiting_data import load_recruiting_data
 from src.api.routes import ROUTER
+from src.config.constants import RUNTIME
 from src.api.models import ApplicationResources
+from src.observability import configure_tracing
 from src.agents.runner import RecruitingTurnRunner
+from src.recruiting_data import load_recruiting_data
+from src.memory.store import (
+    SessionBusy,
+    SessionStore,
+)
 from src.agents.critic.agent import create_critic_agent
 from src.recruiting_data.models import RecruitingDataset
+from src.config import (
+    load_settings,
+    ApplicationSettings,
+)
 from src.agents.generator.agent import create_generator_agent
 
 
@@ -35,7 +49,7 @@ def create_application(
     @asynccontextmanager
     async def manage_lifecycle(application: FastAPI) -> AsyncIterator[None]:
         """Load process-owned data once and drain optional traces on shutdown."""
-        tracing_client = configure_tracing(configuration)
+        tracing_client: Langfuse | None = configure_tracing(configuration)
         shared_data: RecruitingDataset = dataset or load_recruiting_data(
             configuration.workbook_path,
         )
@@ -44,36 +58,49 @@ def create_application(
             create_critic_agent(configuration),
             fallback_critic=(
                 create_critic_agent(configuration, use_generator_model=True)
-                if configuration.critic_model_name != configuration.model_name else None
+                if configuration.critic_model_name != configuration.model_name
+                else None
             ),
             analysis_seconds=configuration.analysis_seconds,
         )
         application.state.resources = ApplicationResources(
-            shared_data, SessionStore(), turn_runner,
+            shared_data,
+            SessionStore(),
+            turn_runner,
         )
         yield
         if tracing_client is not None:
             await asyncio.to_thread(tracing_client.flush)
 
-    application: FastAPI = FastAPI(title="Roger", lifespan=manage_lifecycle)
+    application: FastAPI = FastAPI(
+        title=RUNTIME.application_name, lifespan=manage_lifecycle
+    )
     application.include_router(ROUTER)
 
     @application.exception_handler(KeyError)
     async def report_missing_session(request: Request, error: KeyError) -> JSONResponse:
         """Report lost sessions explicitly after restarts or unknown identifiers."""
-        return JSONResponse(status_code=404, content={
-            "detail": "Session not found. The backend may have restarted. Start a new session.",
-        })
+        return JSONResponse(
+            status_code=404,
+            content={
+                "detail": "Session not found. The backend may have restarted. Start a new session.",
+            },
+        )
 
     @application.exception_handler(SessionBusy)
     async def report_busy_session(request: Request, error: SessionBusy) -> JSONResponse:
         """Reject conflicting mutations while a turn owns the session."""
-        return JSONResponse(status_code=409, content={
-            "detail": "Roger is still working on this session. Wait for it to finish.",
-        })
+        return JSONResponse(
+            status_code=409,
+            content={
+                "detail": "Roger is still working on this session. Wait for it to finish.",
+            },
+        )
 
     @application.exception_handler(ValueError)
-    async def report_invalid_update(request: Request, error: ValueError) -> JSONResponse:
+    async def report_invalid_update(
+        request: Request, error: ValueError
+    ) -> JSONResponse:
         """Return actionable validation failure without modifying saved state."""
         return JSONResponse(status_code=422, content={"detail": str(error)})
 

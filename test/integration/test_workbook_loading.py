@@ -6,11 +6,15 @@ import, without depending on the importer's internal extraction helpers."""
 from pathlib import Path
 
 from src.recruiting_data import load_recruiting_data
+from src.recruiting_data.models import (
+    ProgramRecord,
+    RecruitingDataset,
+)
 
 
 def test_load_workbook_preserves_rosters_sources_and_shared_teams() -> None:
     """Load the complete snapshot and retain its important identity distinctions."""
-    dataset = load_recruiting_data(
+    dataset: RecruitingDataset = load_recruiting_data(
         Path("data/Rally-Recruiting-Complete-Test-Data.xlsx"),
     )
     assert dataset.counts == {
@@ -26,8 +30,9 @@ def test_load_workbook_preserves_rosters_sources_and_shared_teams() -> None:
     assert sum(bool(rank.source_url) for rank in dataset.academic_rankings) == 7155
     assert sum(player.singles_generated for player in dataset.players) == 1317
     assert sum(player.doubles_generated for player in dataset.players) == 2154
-    shared_programs = [
-        program for program in dataset.programs.values()
+    shared_programs: list[ProgramRecord] = [
+        program
+        for program in dataset.programs.values()
         if program.college == "Claremont-Mudd-Scripps Colleges"
     ]
     assert len(shared_programs) == 2
@@ -37,5 +42,6 @@ def test_load_workbook_preserves_rosters_sources_and_shared_teams() -> None:
     assert all(rank.player_id for rank in dataset.player_rankings)
     assert all(
         rank.institution_id is None
-        for rank in dataset.academic_rankings if rank.campus == "Member unspecified"
+        for rank in dataset.academic_rankings
+        if rank.campus == "Member unspecified"
     )

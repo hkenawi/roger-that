@@ -5,18 +5,22 @@ program IDs are checked against the shared workbook before shortlist writes;
 profile updates reuse the exact validation path used by the agent tools."""
 
 from typing import cast
-from fastapi import Request, APIRouter, HTTPException
+from fastapi import (
+    Request,
+    APIRouter,
+    HTTPException,
+)
 
-from src.memory.store import PlayerSession
-from src.memory.models import AssessmentSnapshot
 from src.agents.models import TurnOutcome
+from src.memory.store import PlayerSession
 from src.agents.generator.tools import TOOLS
+from src.memory.models import AssessmentSnapshot
 from src.recruiting_data.lookups import ProgramComparison
 from src.recruiting_data.lookups import compare_recruit_with_program
 from src.api.models import (
-    SessionView,
     ChatRequest,
     DraftUpdate,
+    SessionView,
     ChatResponse,
     ProfileUpdate,
     ShortlistUpdate,
@@ -43,23 +47,38 @@ def _create_session_view(
         recorded: dict[str, ProgramComparison] = {}
         for call in assessment.evidence:
             if call.name == TOOLS.names.COMPARE_PROGRAM and call.succeeded:
-                comparison: ProgramComparison = ProgramComparison.model_validate(call.result)
+                comparison: ProgramComparison = ProgramComparison.model_validate(
+                    call.result
+                )
                 recorded[comparison.program.id] = comparison
         programs = [
-            recorded[program_id] if program_id in recorded else
-            compare_recruit_with_program(
-                resources.dataset, assessment.profile, program_id,
-            ) for program_id in assessment.program_ids
+            recorded[program_id]
+            if program_id in recorded
+            else compare_recruit_with_program(
+                resources.dataset,
+                assessment.profile,
+                program_id,
+            )
+            for program_id in assessment.program_ids
         ]
     return SessionView(
-        id=session.id, profile=session.profile, draft=session.draft,
-        messages=session.messages, activity=session.activity,
-        programs=programs, analysis_stale=session.analysis_stale, busy=session.busy,
-        shortlist=[SavedProgramView(
-            program_id=entry.program_id, notes=entry.notes,
-            college=resources.dataset.programs[entry.program_id].college,
-            team=resources.dataset.programs[entry.program_id].team,
-        ) for entry in session.shortlist.values()],
+        id=session.id,
+        profile=session.profile,
+        draft=session.draft,
+        messages=session.messages,
+        activity=session.activity,
+        programs=programs,
+        analysis_stale=session.analysis_stale,
+        busy=session.busy,
+        shortlist=[
+            SavedProgramView(
+                program_id=entry.program_id,
+                notes=entry.notes,
+                college=resources.dataset.programs[entry.program_id].college,
+                team=resources.dataset.programs[entry.program_id].team,
+            )
+            for entry in session.shortlist.values()
+        ],
     )
 
 
@@ -88,11 +107,16 @@ async def complete_chat_turn(
         raise HTTPException(422, "Enter a message")
     resources: ApplicationResources = _read_resources(request)
     outcome: TurnOutcome = await resources.runner.run_turn(
-        resources.dataset, resources.store, session_id, body.query,
+        resources.dataset,
+        resources.store,
+        session_id,
+        body.query,
     )
     return ChatResponse(
         outcome=outcome,
-        session=_create_session_view(resources, resources.store.read_session(session_id)),
+        session=_create_session_view(
+            resources, resources.store.read_session(session_id)
+        ),
     )
 
 

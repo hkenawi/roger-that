@@ -17,14 +17,15 @@ LOGGER: logging.Logger = logging.getLogger(__name__)
 
 def configure_tracing(settings: ApplicationSettings) -> Langfuse | None:
     """Install one optional batch exporter without requiring cloud credentials."""
+    instrumentor: OpenAIAgentsInstrumentor = OpenAIAgentsInstrumentor()
+    if instrumentor.is_instrumented_by_opentelemetry:
+        instrumentor.uninstrument()
     set_trace_processors([])
     if not settings.tracing_enabled:
         return None
     try:
         client: Langfuse = Langfuse(timeout=2, flush_interval=2)
-        instrumentor: OpenAIAgentsInstrumentor = OpenAIAgentsInstrumentor()
-        if not instrumentor.is_instrumented_by_opentelemetry:
-            instrumentor.instrument()
+        instrumentor.instrument()
         return client
     except Exception:
         LOGGER.warning("Langfuse initialization unavailable; continuing without export")

@@ -7,7 +7,11 @@ import uuid
 import asyncio
 
 from collections.abc import AsyncIterator
-from agents import Model, Usage, ModelResponse
+from agents import (
+    Model,
+    Usage,
+    ModelResponse,
+)
 from openai.types.responses import (
     ResponseOutputText,
     ResponseOutputMessage,
@@ -37,10 +41,15 @@ class ScriptedModel(Model):
         output: str | ResponseFunctionToolCall | Exception = self.outputs.pop(0)
         if isinstance(output, Exception):
             raise output
+        item: ResponseOutputMessage | ResponseFunctionToolCall
         if isinstance(output, str):
             item = ResponseOutputMessage(
-                id=uuid.uuid4().hex, role="assistant", type="message",
-                content=[ResponseOutputText(type="output_text", text=output, annotations=[])],
+                id=uuid.uuid4().hex,
+                role="assistant",
+                type="message",
+                content=[
+                    ResponseOutputText(type="output_text", text=output, annotations=[])
+                ],
                 status="completed",
             )
         else:
@@ -48,7 +57,9 @@ class ScriptedModel(Model):
         return ModelResponse(output=[item], usage=Usage(requests=1), response_id=None)
 
     async def stream_response(
-        self, *args: object, **kwargs: object,
+        self,
+        *args: object,
+        **kwargs: object,
     ) -> AsyncIterator[object]:
         """Reject streaming because this application uses completed turns only."""
         raise NotImplementedError("Streaming is outside this application")

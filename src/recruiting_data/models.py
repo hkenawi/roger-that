@@ -3,14 +3,20 @@
 These records preserve unknowns, campus scope, source references, and synthetic
 rating flags. Validation proves structure, never current real-world accuracy."""
 
-from dataclasses import field, dataclass
-from pydantic import BaseModel, ConfigDict
+from dataclasses import (
+    field,
+    dataclass,
+)
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+)
 
 
 class SourceReference(BaseModel):
     """Locate an observation in the supplied workbook."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config: ConfigDict = ConfigDict(frozen=True)
     sheet: str
     row: int
     url: str | None = None
@@ -19,7 +25,7 @@ class SourceReference(BaseModel):
 class CollegeRecord(BaseModel):
     """Own institution/member facts and the historical cost basis."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config: ConfigDict = ConfigDict(frozen=True)
     id: str
     college: str
     campus: str | None
@@ -43,7 +49,7 @@ class CollegeRecord(BaseModel):
 class ProgramRecord(BaseModel):
     """Own one team while retaining its associated academic institutions."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config: ConfigDict = ConfigDict(frozen=True)
     id: str
     college: str
     team: str
@@ -66,7 +72,7 @@ class ProgramRecord(BaseModel):
 class PlayerRecord(BaseModel):
     """Keep player observations separate from any forecast of playing time."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config: ConfigDict = ConfigDict(frozen=True)
     id: str
     program_id: str
     name: str
@@ -82,7 +88,7 @@ class PlayerRecord(BaseModel):
 class CoachRecord(BaseModel):
     """Associate a listed coach with one or both actual programs."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config: ConfigDict = ConfigDict(frozen=True)
     name: str
     college: str
     team: str
@@ -96,7 +102,7 @@ class CoachRecord(BaseModel):
 class MajorRecord(BaseModel):
     """Retain a reported subject together with degree level and credential."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config: ConfigDict = ConfigDict(frozen=True)
     institution_id: str
     subject: str
     level: str
@@ -107,7 +113,7 @@ class MajorRecord(BaseModel):
 class AcademicRankingRecord(BaseModel):
     """Preserve bands and list scope instead of inventing comparable scores."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config: ConfigDict = ConfigDict(frozen=True)
     institution_id: str | None
     college: str
     campus: str | None
@@ -124,7 +130,7 @@ class AcademicRankingRecord(BaseModel):
 class PlayerRankingRecord(BaseModel):
     """Retain dated singles or pair rankings without implying match usage."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config: ConfigDict = ConfigDict(frozen=True)
     program_id: str
     player_id: str | None
     partner_id: str | None
@@ -159,4 +165,6 @@ class RecruitingDataset:
         for player in self.players:
             self.players_by_program.setdefault(player.program_id, []).append(player)
         for major in self.majors:
-            self.majors_by_institution.setdefault(major.institution_id, []).append(major)
+            self.majors_by_institution.setdefault(major.institution_id, []).append(
+                major
+            )

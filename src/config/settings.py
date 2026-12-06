@@ -6,10 +6,13 @@ Application Default Credentials locally or the Cloud Run service identity."""
 import os
 
 from pathlib import Path
-from dataclasses import dataclass
 from dotenv import load_dotenv
+from dataclasses import dataclass
 
-from src.config.constants import RUNTIME
+from src.config.constants import (
+    RUNTIME,
+    EnvironmentKey,
+)
 
 
 @dataclass(frozen=True)
@@ -40,16 +43,19 @@ def load_settings() -> ApplicationSettings:
     """Read environment values and enforce the agreed analysis ceiling."""
     root: Path = Path(__file__).resolve().parents[2]
     load_dotenv(root / ".env", override=False)
-    keys = RUNTIME.environment
+    keys: type[EnvironmentKey] = RUNTIME.environment
+    os.environ.setdefault(keys.LOCAL_PRICE_MAP, "True")
     model: str = os.getenv(keys.MODEL, RUNTIME.default_model)
     seconds: float = float(os.getenv(keys.DEADLINE, "120"))
     if not 0 < seconds <= RUNTIME.maximum_analysis_seconds:
-        raise ValueError("Analysis deadline must be greater than 0 and at most 120 seconds")
+        raise ValueError(RUNTIME.deadline_error)
     return ApplicationSettings(
-        workbook_path=Path(os.getenv(
-            keys.WORKBOOK,
-            str(root / "data" / "Rally-Recruiting-Complete-Test-Data.xlsx"),
-        )),
+        workbook_path=Path(
+            os.getenv(
+                keys.WORKBOOK,
+                str(root / "data" / "Rally-Recruiting-Complete-Test-Data.xlsx"),
+            )
+        ),
         model_name=model,
         critic_model_name=os.getenv(keys.CRITIC_MODEL, model),
         vertex_project=os.getenv(keys.PROJECT),

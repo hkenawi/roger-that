@@ -7,16 +7,33 @@ become actionable tool errors without leaking credentials or private reasoning."
 import json
 import time
 
-from enum import StrEnum
-from typing import Callable
-from dataclasses import field, dataclass
-from pydantic import BaseModel, JsonValue
-from agents import FunctionTool, function_tool, RunContextWrapper
-
 import src.recruiting_data.lookups as recruiting
 
-from src.memory.store import SessionStore, PlayerSession
+from enum import StrEnum
+from typing import (
+    cast,
+    Callable,
+)
+from dataclasses import (
+    field,
+    dataclass,
+)
+from pydantic import (
+    BaseModel,
+    JsonValue,
+)
+from agents import (
+    FunctionTool,
+    function_tool,
+    RunContextWrapper,
+)
+
+from src.config.constants import RUNTIME
 from src.memory.models import ToolCallRecord
+from src.memory.store import (
+    SessionStore,
+    PlayerSession,
+)
 from src.recruiting_data.models import RecruitingDataset
 
 
@@ -77,12 +94,19 @@ def _record_operation(
         result = operation()
     except (KeyError, ValueError) as error:
         succeeded = False
-        result = {"error": str(error), "action": "Check the supplied fields or program ID"}
-    context.tool_calls.append(ToolCallRecord(
-        name=name, arguments=arguments, result=result,
-        duration_ms=round((time.monotonic() - started) * 1000, 2),
-        succeeded=succeeded,
-    ))
+        result = {
+            "error": str(error),
+            "action": "Check the supplied fields or program ID",
+        }
+    context.tool_calls.append(
+        ToolCallRecord(
+            name=name,
+            arguments=arguments,
+            result=result,
+            duration_ms=round((time.monotonic() - started) * 1000, 2),
+            succeeded=succeeded,
+        )
+    )
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -90,9 +114,16 @@ def _read_state(context: RecruitingContext) -> dict[str, JsonValue]:
     """Return the relevant player state without exposing SDK history."""
     session: PlayerSession = context.session
     return {
-        "profile": session.profile.model_dump(mode="json"),
-        "shortlist": [entry.model_dump(mode="json") for entry in session.shortlist.values()],
-        "draft": None if session.draft is None else session.draft.model_dump(mode="json"),
+        RUNTIME.fields.PROFILE: session.profile.model_dump(
+            mode=RUNTIME.serialization.JSON.value
+        ),
+        "shortlist": [
+            entry.model_dump(mode=RUNTIME.serialization.JSON.value)
+            for entry in session.shortlist.values()
+        ],
+        "draft": None
+        if session.draft is None
+        else session.draft.model_dump(mode=RUNTIME.serialization.JSON.value),
         "offer_updated_analysis": session.analysis_stale,
     }
 
@@ -101,7 +132,9 @@ def _read_state(context: RecruitingContext) -> dict[str, JsonValue]:
 def read_player_state(wrapper: RunContextWrapper[RecruitingContext]) -> str:
     """Read the confirmed profile, shortlist, current draft and reanalysis flag."""
     return _record_operation(
-        wrapper.context, TOOLS.names.READ_STATE, {},
+        wrapper.context,
+        TOOLS.names.READ_STATE,
+        {},
         lambda: _read_state(wrapper.context),
     )
 
@@ -122,13 +155,19 @@ def update_player_profile(
         """Validate the whole edit before replacing the confirmed profile."""
         context.store.update_profile(
             context.session_id,
-            {change.field: change.value for change in changes},
+            {change.field: cast(JsonValue, change.value) for change in changes},
         )
         return _read_state(context)
 
     return _record_operation(
-        context, TOOLS.names.UPDATE_PROFILE,
-        {"changes": [change.model_dump(mode="json") for change in changes]},
+        context,
+        TOOLS.names.UPDATE_PROFILE,
+        {
+            "changes": [
+                change.model_dump(mode=RUNTIME.serialization.JSON.value)
+                for change in changes
+            ]
+        },
         apply_profile_changes,
     )
 
@@ -149,14 +188,21 @@ def find_matching_programs(
     def find_programs() -> JsonValue:
         """Return only a bounded selected page and remember its actual IDs."""
         result: recruiting.ProgramSearch = recruiting.find_matching_programs(
-            context.dataset, context.session.profile, school_query, offset,
+            context.dataset,
+            context.session.profile,
+            school_query,
+            offset,
         )
-        context.retrieved_program_ids.update(item.program_id for item in result.programs)
-        return result.model_dump(mode="json")
+        context.retrieved_program_ids.update(
+            item.program_id for item in result.programs
+        )
+        return result.model_dump(mode=RUNTIME.serialization.JSON.value)
 
     return _record_operation(
-        context, TOOLS.names.FIND_PROGRAMS,
-        {"school_query": school_query, "offset": offset}, find_programs,
+        context,
+        TOOLS.names.FIND_PROGRAMS,
+        {RUNTIME.fields.SCHOOL_QUERY: school_query, "offset": offset},
+        find_programs,
     )
 
 
@@ -175,14 +221,18 @@ def read_program_evidence(
     def read_evidence() -> JsonValue:
         """Remember only a successfully resolved program."""
         result: dict[str, JsonValue] = recruiting.read_program_evidence(
-            context.dataset, program_id, subject_query,
+            context.dataset,
+            program_id,
+            subject_query,
         )
         context.retrieved_program_ids.add(program_id)
         return result
 
     return _record_operation(
-        context, TOOLS.names.READ_EVIDENCE,
-        {"program_id": program_id, "subject_query": subject_query}, read_evidence,
+        context,
+        TOOLS.names.READ_EVIDENCE,
+        {RUNTIME.fields.PROGRAM_ID: program_id, "subject_query": subject_query},
+        read_evidence,
     )
 
 
@@ -201,17 +251,28 @@ def compare_recruit_with_program(
     def compare_program() -> JsonValue:
         """Calculate typed differences and keep the effective profile attached."""
         result: recruiting.ProgramComparison = recruiting.compare_recruit_with_program(
-            context.dataset, context.session.profile, program_id,
-            {change.field: change.value for change in temporary_changes},
+            context.dataset,
+            context.session.profile,
+            program_id,
+            {
+                change.field: cast(JsonValue, change.value)
+                for change in temporary_changes
+            },
         )
         context.retrieved_program_ids.add(program_id)
-        return result.model_dump(mode="json")
+        return result.model_dump(mode=RUNTIME.serialization.JSON.value)
 
     return _record_operation(
-        context, TOOLS.names.COMPARE_PROGRAM,
-        {"program_id": program_id, "temporary_changes": [
-            change.model_dump(mode="json") for change in temporary_changes
-        ]}, compare_program,
+        context,
+        TOOLS.names.COMPARE_PROGRAM,
+        {
+            RUNTIME.fields.PROGRAM_ID: program_id,
+            "temporary_changes": [
+                change.model_dump(mode=RUNTIME.serialization.JSON.value)
+                for change in temporary_changes
+            ],
+        },
+        compare_program,
     )
 
 
@@ -229,12 +290,16 @@ def save_shortlist_entry(
         if program_id not in context.dataset.programs:
             raise ValueError("Unknown program ID")
         return context.store.save_shortlist_entry(
-            context.session_id, program_id, notes,
-        ).model_dump(mode="json")
+            context.session_id,
+            program_id,
+            notes,
+        ).model_dump(mode=RUNTIME.serialization.JSON.value)
 
     return _record_operation(
-        context, TOOLS.names.SAVE_SHORTLIST,
-        {"program_id": program_id, "notes": notes}, save_selection,
+        context,
+        TOOLS.names.SAVE_SHORTLIST,
+        {RUNTIME.fields.PROGRAM_ID: program_id, "notes": notes},
+        save_selection,
     )
 
 
@@ -252,15 +317,21 @@ def remove_shortlist_entry(
         return _read_state(context)
 
     return _record_operation(
-        context, TOOLS.names.REMOVE_SHORTLIST,
-        {"program_id": program_id}, remove_selection,
+        context,
+        TOOLS.names.REMOVE_SHORTLIST,
+        {RUNTIME.fields.PROGRAM_ID: program_id},
+        remove_selection,
     )
 
 
 def create_generator_tools() -> list[FunctionTool]:
     """Expose the seven focused operations to one autonomous generator."""
     return [
-        read_player_state, update_player_profile, find_matching_programs,
-        read_program_evidence, compare_recruit_with_program,
-        save_shortlist_entry, remove_shortlist_entry,
+        read_player_state,
+        update_player_profile,
+        find_matching_programs,
+        read_program_evidence,
+        compare_recruit_with_program,
+        save_shortlist_entry,
+        remove_shortlist_entry,
     ]

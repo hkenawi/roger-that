@@ -5,17 +5,21 @@ amount remains unknown; food and housing never silently change the hard ceiling.
 Ratings describe test-snapshot differences, not future lineup predictions."""
 
 from enum import StrEnum
-from dataclasses import dataclass
 from pydantic import BaseModel
+from dataclasses import dataclass
 
-from src.memory.models import PROFILE, PlayerProfile
+from src.config.constants import RUNTIME
 from src.recruiting_data.constants import WORKBOOK
+from src.memory.models import (
+    PROFILE,
+    PlayerProfile,
+)
 
 
 class EligibilityStatus(StrEnum):
     ELIGIBLE = "eligible"
     EXCLUDED = "excluded"
-    UNKNOWN = "unknown"
+    UNKNOWN = RUNTIME.unknowns.UNKNOWN.value
     UNRESTRICTED = "unrestricted"
 
 
@@ -57,7 +61,8 @@ def calculate_cost_comparison(
 ) -> CostComparison:
     """Select matching degree/residency fees and calculate the remaining budget."""
     in_state: bool = bool(
-        profile.residency_state and state
+        profile.residency_state
+        and state
         and profile.residency_state.casefold() == state.casefold()
     )
     fee: float | None = None
@@ -68,9 +73,14 @@ def calculate_cost_comparison(
     budget: float | None = profile.annual_budget
     status: EligibilityStatus = COMPARISON.statuses.UNRESTRICTED
     if budget is not None:
-        status = COMPARISON.statuses.UNKNOWN if fee is None else (
-            COMPARISON.statuses.ELIGIBLE if fee <= budget
-            else COMPARISON.statuses.EXCLUDED
+        status = (
+            COMPARISON.statuses.UNKNOWN
+            if fee is None
+            else (
+                COMPARISON.statuses.ELIGIBLE
+                if fee <= budget
+                else COMPARISON.statuses.EXCLUDED
+            )
         )
     degree: str = profile.degree_level or "Unknown degree"
     residence: str = "in-state" if in_state else "out-of-state"

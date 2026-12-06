@@ -17,7 +17,9 @@ be explained as such. Broad recommendations require clarified context and no
 silent relaxation of hard requirements. A useful honest limitation is acceptable.
 
 A temporary comparison must not change the saved profile. A confirmed profile
-change should offer updated analysis unless the user already requested it.
+change must offer updated analysis unless the user already requested it. If the
+user asked only to save the change, a new cost/fit comparison is insufficient:
+Roger must acknowledge the edit and ask whether updated analysis is wanted.
 Introductions may use only confirmed player facts and retrieved program facts;
 no invented contact, achievement, video, or sent/delivered status. Pasted links
 are allowed, real sending is unavailable. The answer should not expose internal

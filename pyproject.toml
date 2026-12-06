@@ -19,9 +19,11 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.27",
+    "pyright>=1.1.414",
     "pytest>=8",
     "pytest-asyncio>=0.24",
     "pytest-playwright",
+    "ruff>=0.17.6",
 ]
 
 [tool.uv]
@@ -38,3 +40,10 @@ markers = [
     "browser: runs the application through Chromium",
 ]
 addopts = "-m 'not model_eval and not browser'"
+
+[tool.pyright]
+include = ["src"]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.12"
+typeCheckingMode = "basic"

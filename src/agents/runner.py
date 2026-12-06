@@ -9,16 +9,37 @@ import json
 import asyncio
 import logging
 
-from agents import Agent, Runner, trace
 from opentelemetry import trace as telemetry
+from agents import (
+    Agent,
+    trace,
+    Runner,
+    RunResult,
+)
 
 from src.config.constants import RUNTIME
-from src.agents.models import AgentCandidate, CriticVerdict, TurnOutcome
-from src.memory.store import SessionStore, PlayerSession
-from src.memory.models import ChatMessage, AssessmentSnapshot
+from src.memory.store import (
+    SessionStore,
+    PlayerSession,
+)
 from src.recruiting_data.models import RecruitingDataset
-from src.agents.generator.tools import TOOLS, RecruitingContext
-from src.recruiting_data.lookups import find_matching_programs
+from src.memory.models import (
+    ChatMessage,
+    AssessmentSnapshot,
+)
+from src.agents.generator.tools import (
+    TOOLS,
+    RecruitingContext,
+)
+from src.agents.models import (
+    TurnOutcome,
+    CriticVerdict,
+    AgentCandidate,
+)
+from src.recruiting_data.lookups import (
+    ProgramSearch,
+    find_matching_programs,
+)
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 TRACER: telemetry.Tracer = telemetry.get_tracer(__name__)
@@ -36,7 +57,7 @@ class RecruitingTurnRunner:
     ) -> None:
         """Accept explicit model seams and enforce the 120-second maximum."""
         if not 0 < analysis_seconds <= RUNTIME.maximum_analysis_seconds:
-            raise ValueError("Analysis deadline must be greater than 0 and at most 120 seconds")
+            raise ValueError(RUNTIME.deadline_error)
         self.generator: Agent[RecruitingContext] = generator
         self.critic: Agent[None] = critic
         self.fallback_critic: Agent[None] | None = fallback_critic
@@ -50,11 +71,14 @@ class RecruitingTurnRunner:
         """Reject invented identities and deterministic hard-criterion violations."""
         identifiers: set[str] = set(candidate.program_ids)
         if identifiers - context.retrieved_program_ids:
-            return "Use only program IDs actually retrieved through the tools this turn."
+            return (
+                "Use only program IDs actually retrieved through the tools this turn."
+            )
         if candidate.introduction is not None:
             program_id: str = candidate.introduction.program_id
             evidence_ids: set[str] = {
-                str(call.arguments.get("program_id")) for call in context.tool_calls
+                str(call.arguments.get(RUNTIME.fields.PROGRAM_ID))
+                for call in context.tool_calls
                 if call.name == TOOLS.names.READ_EVIDENCE and call.succeeded
             }
             if program_id not in identifiers or program_id not in evidence_ids:
@@ -63,15 +87,31 @@ class RecruitingTurnRunner:
             eligible: set[str] = set()
             page: int = 0
             while True:
-                matches = find_matching_programs(
-                    context.dataset, context.session.profile, offset=page,
+                matches: ProgramSearch = find_matching_programs(
+                    context.dataset,
+                    context.session.profile,
+                    offset=page,
                 )
                 eligible.update(item.program_id for item in matches.programs)
                 if matches.next_offset is None:
                     break
                 page = matches.next_offset
-            if not identifiers or len(identifiers) > RUNTIME.recommendation_limit:
-                return "Present one to five supported eligible program IDs, or explain no matches."
+            if not identifiers:
+                searched: bool = any(
+                    call.name == TOOLS.names.FIND_PROGRAMS
+                    and call.succeeded
+                    and not call.arguments.get(RUNTIME.fields.SCHOOL_QUERY)
+                    for call in context.tool_calls
+                )
+                if (
+                    searched
+                    and not eligible
+                    and not context.session.profile.list_missing_interview_fields()
+                ):
+                    return None
+                return "Use the discovery tool and explain its actual eligible results."
+            if len(identifiers) > RUNTIME.recommendation_limit:
+                return "Present at most five eligible program IDs, with more available on request."
             if identifiers - eligible:
                 return "These IDs fail confirmed requirements or the interview is incomplete."
         return None
@@ -86,14 +126,18 @@ class RecruitingTurnRunner:
         """Publish one reviewed answer or explicit failure without leaking drafts."""
         with store.own_operation(session_id) as session:
             context: RecruitingContext = RecruitingContext(dataset, store, session_id)
-            session.messages.append(ChatMessage(role="user", content=query))
-            session.history.append({"role": "user", "content": query})
+            session.messages.append(ChatMessage(role=RUNTIME.roles.USER, content=query))
+            session.history.append({"role": RUNTIME.roles.USER.value, "content": query})
             outcome: TurnOutcome = TurnOutcome(
                 message="The analysis could not complete. Please try again.",
                 review_status=RUNTIME.review.FAILED,
             )
-            with TRACER.start_as_current_span("roger.turn") as span, trace(
-                "Roger recruiting turn", group_id=session_id,
+            with (
+                TRACER.start_as_current_span("roger.turn") as span,
+                trace(
+                    "Roger recruiting turn",
+                    group_id=session_id,
+                ),
             ):
                 try:
                     async with asyncio.timeout(self.analysis_seconds):
@@ -115,7 +159,9 @@ class RecruitingTurnRunner:
                 span.set_attribute("roger.tool_calls", len(context.tool_calls))
             outcome.tool_calls = context.tool_calls
             session.activity.extend(context.tool_calls)
-            session.messages.append(ChatMessage(role="assistant", content=outcome.message))
+            session.messages.append(
+                ChatMessage(role=RUNTIME.roles.ASSISTANT, content=outcome.message)
+            )
             return outcome
 
     async def _complete_turn(
@@ -127,28 +173,45 @@ class RecruitingTurnRunner:
         """Allow the initial candidate and at most three feedback-driven revisions."""
         session: PlayerSession = context.session
         for iteration in range(RUNTIME.feedback_limit + 1):
-            result = await Runner.run(
-                self.generator, session.history, context=context, max_turns=20,
+            result: RunResult = await Runner.run(
+                self.generator,
+                session.history,
+                context=context,
+                max_turns=20,
             )
             session.history = result.to_input_list()
-            candidate: AgentCandidate = AgentCandidate.model_validate(result.final_output)
+            candidate: AgentCandidate = AgentCandidate.model_validate(
+                result.final_output
+            )
             feedback: str | None = self._validate_candidate(context, candidate)
             if feedback is None and (
                 candidate.kind == RUNTIME.answers.INTERVIEW
-                and not candidate.program_ids and candidate.introduction is None
+                and not candidate.program_ids
+                and candidate.introduction is None
             ):
                 outcome.message = candidate.message
                 outcome.candidate = candidate
                 outcome.review_status = RUNTIME.review.NOT_REQUIRED
                 return outcome
             if feedback is None:
-                payload: str = json.dumps({
-                    "query": query,
-                    "conversation": [message.model_dump() for message in session.messages],
-                    "profile": session.profile.model_dump(mode="json"),
-                    "candidate": candidate.model_dump(mode="json"),
-                    "tool_evidence": [call.model_dump(mode="json") for call in context.tool_calls],
-                })
+                payload: str = json.dumps(
+                    {
+                        "query": query,
+                        "conversation": [
+                            message.model_dump() for message in session.messages
+                        ],
+                        RUNTIME.fields.PROFILE: session.profile.model_dump(
+                            mode=RUNTIME.serialization.JSON.value
+                        ),
+                        "candidate": candidate.model_dump(
+                            mode=RUNTIME.serialization.JSON.value
+                        ),
+                        "tool_evidence": [
+                            call.model_dump(mode=RUNTIME.serialization.JSON.value)
+                            for call in context.tool_calls
+                        ],
+                    }
+                )
                 verdict: CriticVerdict | None = None
                 reviewers: list[Agent[None]] = [self.critic]
                 if self.fallback_critic is not None:
@@ -156,7 +219,9 @@ class RecruitingTurnRunner:
                 for reviewer in reviewers:
                     try:
                         with TRACER.start_as_current_span("roger.review"):
-                            review = await Runner.run(reviewer, payload, max_turns=1)
+                            review: RunResult = await Runner.run(
+                                reviewer, payload, max_turns=1
+                            )
                         verdict = CriticVerdict.model_validate(review.final_output)
                         outcome.reviews += 1
                         break
@@ -173,15 +238,21 @@ class RecruitingTurnRunner:
                     outcome.message = candidate.message
                     outcome.candidate = candidate
                     outcome.review_status = RUNTIME.review.PASSED
-                    session.assessments.append(AssessmentSnapshot(
-                        profile=session.profile.model_copy(deep=True),
-                        answer=candidate.message, program_ids=candidate.program_ids,
-                        evidence=list(context.tool_calls),
-                    ))
+                    session.assessments.append(
+                        AssessmentSnapshot(
+                            profile=session.profile.model_copy(deep=True),
+                            answer=candidate.message,
+                            program_ids=candidate.program_ids,
+                            evidence=list(context.tool_calls),
+                        )
+                    )
                     if candidate.introduction is not None:
-                        session.draft = candidate.introduction
+                        session.draft = candidate.introduction.model_copy(
+                            update={RUNTIME.fields.USER_EDITED: False},
+                        )
                     if candidate.kind in (
-                        RUNTIME.answers.RECOMMENDATION, RUNTIME.answers.COMPARISON,
+                        RUNTIME.answers.RECOMMENDATION,
+                        RUNTIME.answers.COMPARISON,
                     ):
                         session.analysis_stale = False
                     return outcome
@@ -189,13 +260,15 @@ class RecruitingTurnRunner:
             if iteration == RUNTIME.feedback_limit:
                 break
             outcome.feedback_returns += 1
-            session.history.append({
-                "role": "user",
-                "content": (
-                    "Internal review feedback on the candidate, not a new user request: "
-                    f"{feedback} Revise to answer the original query."
-                ),
-            })
+            session.history.append(
+                {
+                    "role": RUNTIME.roles.USER.value,
+                    "content": (
+                        "Internal review feedback on the candidate, not a new user request: "
+                        f"{feedback} Revise to answer the original query."
+                    ),
+                }
+            )
         outcome.review_status = RUNTIME.review.INSUFFICIENT
         outcome.message = (
             "I could not produce a sufficiently supported answer within the review limit. "
