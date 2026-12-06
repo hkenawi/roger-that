@@ -1,0 +1,40 @@
+[project]
+name = "roger-that"
+version = "0.1.0"
+description = "A workbook-backed college tennis recruiting adviser."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic>=2.10",
+    "openpyxl>=3.1",
+    "openai-agents[litellm]",
+    "litellm[google]",
+    "langfuse",
+    "openinference-instrumentation-openai-agents",
+    "opentelemetry-api",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.27",
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "pytest-playwright",
+]
+
+[tool.uv]
+package = false
+link-mode = "copy"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["test"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "model_eval: explicitly runs a real configured model",
+    "browser: runs the application through Chromium",
+]
+addopts = "-m 'not model_eval and not browser'"
