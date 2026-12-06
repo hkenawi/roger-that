@@ -6,9 +6,16 @@ session behavior run as ordinary application code."""
 import pytest
 
 from pathlib import Path
+from agents import set_trace_processors
 
 from src.recruiting_data import load_recruiting_data
 from src.recruiting_data.models import RecruitingDataset
+
+
+@pytest.fixture(autouse=True)
+def disable_default_external_trace_export() -> None:
+    """Keep fast tests offline; explicit model checks configure their own spans."""
+    set_trace_processors([])
 
 
 @pytest.fixture(scope="session")

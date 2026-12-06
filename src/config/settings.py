@@ -1,6 +1,6 @@
 """Read process configuration without connecting to external services.
 
-Paths are resolved from the repository, not the launch directory. Vertex may use
+Default paths resolve from the repository, not the launch directory. Vertex uses
 Application Default Credentials locally or the Cloud Run service identity."""
 
 import os
