@@ -1,0 +1,204 @@
+"""Run one complete generator–critic turn under a single shared deadline.
+
+The SDK handles each agent loop; plain Python controls holistic revisions. Only
+accepted substantive answers/drafts are published. Explicit profile/shortlist
+tool mutations persist even if review fails, while operation ownership always
+releases. Full SDK history is retained separately from visible chat messages."""
+
+import json
+import asyncio
+import logging
+
+from agents import Agent, Runner, trace
+from opentelemetry import trace as telemetry
+
+from src.config.constants import RUNTIME
+from src.agents.models import AgentCandidate, CriticVerdict, TurnOutcome
+from src.memory.store import SessionStore, PlayerSession
+from src.memory.models import ChatMessage, AssessmentSnapshot
+from src.recruiting_data.models import RecruitingDataset
+from src.agents.generator.tools import TOOLS, RecruitingContext
+from src.recruiting_data.lookups import find_matching_programs
+
+LOGGER: logging.Logger = logging.getLogger(__name__)
+TRACER: telemetry.Tracer = telemetry.get_tracer(__name__)
+
+
+class RecruitingTurnRunner:
+    """Own configured agents and the small code-controlled review policy."""
+
+    def __init__(
+        self,
+        generator: Agent[RecruitingContext],
+        critic: Agent[None],
+        fallback_critic: Agent[None] | None = None,
+        analysis_seconds: float = RUNTIME.maximum_analysis_seconds,
+    ) -> None:
+        """Accept explicit model seams and enforce the 120-second maximum."""
+        if not 0 < analysis_seconds <= RUNTIME.maximum_analysis_seconds:
+            raise ValueError("Analysis deadline must be greater than 0 and at most 120 seconds")
+        self.generator: Agent[RecruitingContext] = generator
+        self.critic: Agent[None] = critic
+        self.fallback_critic: Agent[None] | None = fallback_critic
+        self.analysis_seconds: float = analysis_seconds
+
+    def _validate_candidate(
+        self,
+        context: RecruitingContext,
+        candidate: AgentCandidate,
+    ) -> str | None:
+        """Reject invented identities and deterministic hard-criterion violations."""
+        identifiers: set[str] = set(candidate.program_ids)
+        if identifiers - context.retrieved_program_ids:
+            return "Use only program IDs actually retrieved through the tools this turn."
+        if candidate.introduction is not None:
+            program_id: str = candidate.introduction.program_id
+            evidence_ids: set[str] = {
+                str(call.arguments.get("program_id")) for call in context.tool_calls
+                if call.name == TOOLS.names.READ_EVIDENCE and call.succeeded
+            }
+            if program_id not in identifiers or program_id not in evidence_ids:
+                return "Retrieve this introduction's actual program evidence and include its ID."
+        if candidate.kind == RUNTIME.answers.RECOMMENDATION:
+            eligible: set[str] = set()
+            page: int = 0
+            while True:
+                matches = find_matching_programs(
+                    context.dataset, context.session.profile, offset=page,
+                )
+                eligible.update(item.program_id for item in matches.programs)
+                if matches.next_offset is None:
+                    break
+                page = matches.next_offset
+            if not identifiers or len(identifiers) > RUNTIME.recommendation_limit:
+                return "Present one to five supported eligible program IDs, or explain no matches."
+            if identifiers - eligible:
+                return "These IDs fail confirmed requirements or the interview is incomplete."
+        return None
+
+    async def run_turn(
+        self,
+        dataset: RecruitingDataset,
+        store: SessionStore,
+        session_id: str,
+        query: str,
+    ) -> TurnOutcome:
+        """Publish one reviewed answer or explicit failure without leaking drafts."""
+        with store.own_operation(session_id) as session:
+            context: RecruitingContext = RecruitingContext(dataset, store, session_id)
+            session.messages.append(ChatMessage(role="user", content=query))
+            session.history.append({"role": "user", "content": query})
+            outcome: TurnOutcome = TurnOutcome(
+                message="The analysis could not complete. Please try again.",
+                review_status=RUNTIME.review.FAILED,
+            )
+            with TRACER.start_as_current_span("roger.turn") as span, trace(
+                "Roger recruiting turn", group_id=session_id,
+            ):
+                try:
+                    async with asyncio.timeout(self.analysis_seconds):
+                        outcome = await self._complete_turn(context, query, outcome)
+                except TimeoutError:
+                    outcome.message = (
+                        "The analysis reached its time limit before review completed. "
+                        "Your saved profile and shortlist remain available. "
+                        "Try a narrower question."
+                    )
+                    outcome.review_status = RUNTIME.review.TIMED_OUT
+                    outcome.candidate = None
+                except Exception as error:
+                    LOGGER.warning("Agent turn failed: %s", type(error).__name__)
+                    outcome.candidate = None
+                    outcome.review_status = RUNTIME.review.FAILED
+                span.set_attribute("roger.review_status", outcome.review_status.value)
+                span.set_attribute("roger.reviews", outcome.reviews)
+                span.set_attribute("roger.tool_calls", len(context.tool_calls))
+            outcome.tool_calls = context.tool_calls
+            session.activity.extend(context.tool_calls)
+            session.messages.append(ChatMessage(role="assistant", content=outcome.message))
+            return outcome
+
+    async def _complete_turn(
+        self,
+        context: RecruitingContext,
+        query: str,
+        outcome: TurnOutcome,
+    ) -> TurnOutcome:
+        """Allow the initial candidate and at most three feedback-driven revisions."""
+        session: PlayerSession = context.session
+        for iteration in range(RUNTIME.feedback_limit + 1):
+            result = await Runner.run(
+                self.generator, session.history, context=context, max_turns=20,
+            )
+            session.history = result.to_input_list()
+            candidate: AgentCandidate = AgentCandidate.model_validate(result.final_output)
+            feedback: str | None = self._validate_candidate(context, candidate)
+            if feedback is None and (
+                candidate.kind == RUNTIME.answers.INTERVIEW
+                and not candidate.program_ids and candidate.introduction is None
+            ):
+                outcome.message = candidate.message
+                outcome.candidate = candidate
+                outcome.review_status = RUNTIME.review.NOT_REQUIRED
+                return outcome
+            if feedback is None:
+                payload: str = json.dumps({
+                    "query": query,
+                    "conversation": [message.model_dump() for message in session.messages],
+                    "profile": session.profile.model_dump(mode="json"),
+                    "candidate": candidate.model_dump(mode="json"),
+                    "tool_evidence": [call.model_dump(mode="json") for call in context.tool_calls],
+                })
+                verdict: CriticVerdict | None = None
+                reviewers: list[Agent[None]] = [self.critic]
+                if self.fallback_critic is not None:
+                    reviewers.append(self.fallback_critic)
+                for reviewer in reviewers:
+                    try:
+                        with TRACER.start_as_current_span("roger.review"):
+                            review = await Runner.run(reviewer, payload, max_turns=1)
+                        verdict = CriticVerdict.model_validate(review.final_output)
+                        outcome.reviews += 1
+                        break
+                    except Exception as error:
+                        LOGGER.warning("Reviewer unavailable: %s", type(error).__name__)
+                if verdict is None:
+                    outcome.message = (
+                        "The reviewer is unavailable, so I could not complete this answer. "
+                        "Your saved information is retained. Please try again."
+                    )
+                    outcome.review_status = RUNTIME.review.UNAVAILABLE
+                    return outcome
+                if verdict.sufficient:
+                    outcome.message = candidate.message
+                    outcome.candidate = candidate
+                    outcome.review_status = RUNTIME.review.PASSED
+                    session.assessments.append(AssessmentSnapshot(
+                        profile=session.profile.model_copy(deep=True),
+                        answer=candidate.message, program_ids=candidate.program_ids,
+                        evidence=list(context.tool_calls),
+                    ))
+                    if candidate.introduction is not None:
+                        session.draft = candidate.introduction
+                    if candidate.kind in (
+                        RUNTIME.answers.RECOMMENDATION, RUNTIME.answers.COMPARISON,
+                    ):
+                        session.analysis_stale = False
+                    return outcome
+                feedback = verdict.feedback
+            if iteration == RUNTIME.feedback_limit:
+                break
+            outcome.feedback_returns += 1
+            session.history.append({
+                "role": "user",
+                "content": (
+                    "Internal review feedback on the candidate, not a new user request: "
+                    f"{feedback} Revise to answer the original query."
+                ),
+            })
+        outcome.review_status = RUNTIME.review.INSUFFICIENT
+        outcome.message = (
+            "I could not produce a sufficiently supported answer within the review limit. "
+            "Your saved information remains available. Try narrowing the request."
+        )
+        return outcome
