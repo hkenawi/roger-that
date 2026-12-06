@@ -19,7 +19,7 @@ remain historical context.
 | 3 — Generator, critic, deadline, and tracing | Actual Gemini workflow verified; three feedback returns and shared deadline enforced. |
 | 4 — HTTP interface and frontend | Full browser journey passes, including editable profile, shortlist notes, draft edits/copy, activity, and refresh. |
 | 5 — Focused evaluation and hardening | 15 fast tests, five genuine model evaluations, one browser journey; Pyright and Ruff checks pass. |
-| 6 — Documentation and local handoff | Run instructions, three example tasks, and fast CI prepared. Push, cloud release, hosted trace verification, and submission are founder-owned. |
+| 6 — Documentation and local handoff | Run instructions and three example tasks prepared. Checks run locally; GitHub Actions was removed at the founder's request. Push, cloud release, hosted trace verification, and submission are founder-owned. |
 
 The final real-model run completed its four recruiting evaluations in about
 8, 5, 11, and 14 seconds respectively (the third covers two user turns).
@@ -286,8 +286,7 @@ roger-that/
 ├── submission.json
 ├── pyproject.toml
 ├── uv.lock
-├── .env.example
-└── .github/workflows/ci.yml
+└── .env.example
 ```
 
 Every directory under `src/`, including nested directories, has a descriptive
@@ -527,8 +526,8 @@ Technical work:
   worker for the initial in-memory deployment; do not assume multiple workers
   share session state. See the [source deployment documentation](https://docs.cloud.google.com/run/docs/deploying-source-code).
 - Set up Cloud Run continuous deployment from GitHub as requested by the course.
-  Run fast checks in CI; do not make every CI run call paid or quota-limited
-  models. Keep model-backed checks explicit.
+  Run checks locally; no GitHub Actions workflow is included. Keep model-backed
+  checks explicit rather than calling paid or quota-limited models automatically.
 - Verify the deployed browser journey, actual model/tool integration, and
   Langfuse export. Restarts and redeployments may reset sessions as agreed.
 - Write README content in the requested four categories only: title; short
