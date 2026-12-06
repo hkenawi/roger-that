@@ -1,0 +1,151 @@
+"""Serve validated session operations and completed chat turns over HTTP.
+
+Every mutation participates in the same per-session ownership rule. Stable
+program IDs are checked against the shared workbook before shortlist writes;
+profile updates reuse the exact validation path used by the agent tools."""
+
+from typing import cast
+from fastapi import Request, APIRouter, HTTPException
+
+from src.memory.store import PlayerSession
+from src.memory.models import AssessmentSnapshot
+from src.agents.models import TurnOutcome
+from src.agents.generator.tools import TOOLS
+from src.recruiting_data.lookups import ProgramComparison
+from src.recruiting_data.lookups import compare_recruit_with_program
+from src.api.models import (
+    SessionView,
+    ChatRequest,
+    DraftUpdate,
+    ChatResponse,
+    ProfileUpdate,
+    ShortlistUpdate,
+    SavedProgramView,
+    ApplicationResources,
+)
+
+ROUTER: APIRouter = APIRouter(prefix="/api/sessions")
+
+
+def _read_resources(request: Request) -> ApplicationResources:
+    """Resolve startup-owned dependencies from the trusted application object."""
+    return cast(ApplicationResources, request.app.state.resources)
+
+
+def _create_session_view(
+    resources: ApplicationResources,
+    session: PlayerSession,
+) -> SessionView:
+    """Serialize confirmed state and the original profile of the last assessment."""
+    programs: list[ProgramComparison] = []
+    if session.assessments:
+        assessment: AssessmentSnapshot = session.assessments[-1]
+        recorded: dict[str, ProgramComparison] = {}
+        for call in assessment.evidence:
+            if call.name == TOOLS.names.COMPARE_PROGRAM and call.succeeded:
+                comparison: ProgramComparison = ProgramComparison.model_validate(call.result)
+                recorded[comparison.program.id] = comparison
+        programs = [
+            recorded[program_id] if program_id in recorded else
+            compare_recruit_with_program(
+                resources.dataset, assessment.profile, program_id,
+            ) for program_id in assessment.program_ids
+        ]
+    return SessionView(
+        id=session.id, profile=session.profile, draft=session.draft,
+        messages=session.messages, activity=session.activity,
+        programs=programs, analysis_stale=session.analysis_stale, busy=session.busy,
+        shortlist=[SavedProgramView(
+            program_id=entry.program_id, notes=entry.notes,
+            college=resources.dataset.programs[entry.program_id].college,
+            team=resources.dataset.programs[entry.program_id].team,
+        ) for entry in session.shortlist.values()],
+    )
+
+
+@ROUTER.post("", response_model=SessionView, status_code=201)
+async def create_session(request: Request) -> SessionView:
+    """Start a new anonymous session without login or automatic expiry."""
+    resources: ApplicationResources = _read_resources(request)
+    return _create_session_view(resources, resources.store.create_session())
+
+
+@ROUTER.get("/{session_id}", response_model=SessionView)
+async def restore_session(session_id: str, request: Request) -> SessionView:
+    """Restore memory retained by this process, or report a lost session."""
+    resources: ApplicationResources = _read_resources(request)
+    return _create_session_view(resources, resources.store.read_session(session_id))
+
+
+@ROUTER.post("/{session_id}/chat", response_model=ChatResponse)
+async def complete_chat_turn(
+    session_id: str,
+    body: ChatRequest,
+    request: Request,
+) -> ChatResponse:
+    """Await a complete deadline-bounded analysis and return actual tool calls."""
+    if not body.query.strip():
+        raise HTTPException(422, "Enter a message")
+    resources: ApplicationResources = _read_resources(request)
+    outcome: TurnOutcome = await resources.runner.run_turn(
+        resources.dataset, resources.store, session_id, body.query,
+    )
+    return ChatResponse(
+        outcome=outcome,
+        session=_create_session_view(resources, resources.store.read_session(session_id)),
+    )
+
+
+@ROUTER.patch("/{session_id}/profile", response_model=SessionView)
+async def update_profile(
+    session_id: str,
+    body: ProfileUpdate,
+    request: Request,
+) -> SessionView:
+    """Validate a direct edit and offer reanalysis without automatically running it."""
+    resources: ApplicationResources = _read_resources(request)
+    with resources.store.own_operation(session_id) as session:
+        resources.store.update_profile(session_id, body.changes)
+    return _create_session_view(resources, session)
+
+
+@ROUTER.put("/{session_id}/shortlist/{program_id}", response_model=SessionView)
+async def save_shortlist_entry(
+    session_id: str,
+    program_id: str,
+    body: ShortlistUpdate,
+    request: Request,
+) -> SessionView:
+    """Save a selected real program and notes idempotently."""
+    resources: ApplicationResources = _read_resources(request)
+    if program_id not in resources.dataset.programs:
+        raise HTTPException(404, "Unknown program")
+    with resources.store.own_operation(session_id) as session:
+        resources.store.save_shortlist_entry(session_id, program_id, body.notes)
+    return _create_session_view(resources, session)
+
+
+@ROUTER.delete("/{session_id}/shortlist/{program_id}", response_model=SessionView)
+async def remove_shortlist_entry(
+    session_id: str,
+    program_id: str,
+    request: Request,
+) -> SessionView:
+    """Remove the selected saved program without affecting another session."""
+    resources: ApplicationResources = _read_resources(request)
+    with resources.store.own_operation(session_id) as session:
+        resources.store.remove_shortlist_entry(session_id, program_id)
+    return _create_session_view(resources, session)
+
+
+@ROUTER.patch("/{session_id}/draft", response_model=SessionView)
+async def edit_introduction(
+    session_id: str,
+    body: DraftUpdate,
+    request: Request,
+) -> SessionView:
+    """Save an explicit user edit; copying remains a browser-only action."""
+    resources: ApplicationResources = _read_resources(request)
+    with resources.store.own_operation(session_id) as session:
+        resources.store.edit_introduction(session_id, body.subject, body.body)
+    return _create_session_view(resources, session)

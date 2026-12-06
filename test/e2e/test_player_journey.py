@@ -1,0 +1,121 @@
+"""Verify the entire application through real browser controls and HTTP routes.
+
+Only the external model is scripted. Chromium drives the real SDK tools, data,
+review workflow, Uvicorn server, frontend state, clipboard, and refresh restore."""
+
+import json
+import time
+import socket
+import threading
+
+import pytest
+import uvicorn
+
+from collections.abc import Iterator
+from playwright.sync_api import Page
+from openai.types.responses import ResponseFunctionToolCall
+
+from src.config import load_settings
+from test.model_stub import ScriptedModel
+from src.agents.models import AgentCandidate, CriticVerdict
+from src.agents.runner import RecruitingTurnRunner
+from src.api.app import create_application
+from src.agents.critic.agent import create_critic_agent
+from src.recruiting_data.models import RecruitingDataset
+from src.agents.generator.agent import create_generator_agent
+
+
+@pytest.fixture
+def journey_url(dataset: RecruitingDataset) -> Iterator[str]:
+    """Serve the real application with a finite external-provider script."""
+    settings = load_settings()
+    program = next(p for p in dataset.programs.values() if p.college == "Baylor University" and p.team == "Men")
+
+    def create_call(name: str, arguments: dict[str, object], identifier: str) -> ResponseFunctionToolCall:
+        """Create a provider tool call with a unique invocation ID."""
+        return ResponseFunctionToolCall(type="function_call", name=name, arguments=json.dumps(arguments), call_id=identifier)
+
+    model = ScriptedModel([
+        AgentCandidate(kind="interview", message="What are your singles and doubles goals?").model_dump_json(),
+        create_call("find_matching_programs", {"school_query": "Baylor", "offset": 0}, "find-1"),
+        create_call("compare_recruit_with_program", {"program_id": program.id, "temporary_changes": []}, "compare-1"),
+        AgentCandidate(kind="recommendation", message="Baylor fits this snapshot budget.", program_ids=[program.id]).model_dump_json(),
+        create_call("compare_recruit_with_program", {"program_id": program.id, "temporary_changes": [{"field": "annual_budget", "value": 50000}]}, "compare-2"),
+        AgentCandidate(kind="comparison", message="At $50,000, Baylor is excluded. This is temporary.", program_ids=[program.id]).model_dump_json(),
+        create_call("read_program_evidence", {"program_id": program.id, "subject_query": "Computer Science"}, "evidence-1"),
+        AgentCandidate(kind="introduction", message="Your introduction is ready.", program_ids=[program.id], introduction={"program_id": program.id, "subject": "Jordan — prospective recruit", "body": "Coach, I am Jordan and interested in Baylor."}).model_dump_json(),
+    ])
+    runner = RecruitingTurnRunner(
+        create_generator_agent(settings, model),
+        create_critic_agent(settings, ScriptedModel([
+            CriticVerdict(sufficient=True, feedback="Sufficient").model_dump_json(),
+        ] * 3)),
+    )
+    listener: socket.socket = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    port: int = listener.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(create_application(settings, dataset, runner), log_level="error"))
+    thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+    thread.start()
+    deadline: float = time.monotonic() + 10
+    while not server.started and thread.is_alive() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert server.started
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    thread.join(timeout=5)
+    listener.close()
+
+
+@pytest.mark.browser
+def test_player_journey(page: Page, journey_url: str) -> None:
+    """Discover, compare, shortlist, edit/copy a draft, and restore on refresh."""
+    page.set_viewport_size({"width": 1440, "height": 1100})
+    page.goto(journey_url)
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    page.locator("#query").fill("Help me find schools")
+    page.locator("#send").click()
+    page.get_by_text("What are your singles and doubles goals?", exact=False).wait_for()
+    page.screenshot(path="/private/tmp/roger-desktop.png")
+    form = page.locator("#profile-form")
+    for key, value in {
+        "name": "Jordan", "arrival_season": "2027", "singles_goal": "compete",
+        "doubles_goal": "undecided", "tennis_background": "UTR 11",
+        "major": "Computer Science", "annual_budget": "60000",
+        "residency_state": "TX", "states": "TX",
+    }.items():
+        form.locator(f'[name="{key}"]').fill(value)
+    for key, value in {"team": "Men", "recruiting_path": "first-time", "degree_level": "Undergraduate"}.items():
+        form.locator(f'[name="{key}"]').select_option(value)
+    form.locator('[name="budget_confirmed"]').check()
+    form.locator('[name="location_confirmed"]').check()
+    page.get_by_role("button", name="Save profile", exact=True).click()
+    page.get_by_text("Profile saved.", exact=True).wait_for()
+    page.locator("#query").fill("Find programs in Texas")
+    page.locator("#send").click()
+    page.get_by_role("heading", name="Baylor University", exact=True).wait_for()
+    page.get_by_role("button", name="Save to shortlist +").click()
+    page.get_by_text("1 SAVED", exact=True).wait_for()
+    page.locator("#query").fill("What if my budget were $50,000 for Baylor? Do not change my profile.")
+    page.locator("#send").click()
+    page.get_by_text("At $50,000, Baylor is excluded", exact=False).wait_for()
+    assert form.locator('[name="annual_budget"]').input_value() == "60000"
+    page.locator("#programs").get_by_text("Budget check: excluded", exact=False).wait_for()
+    page.get_by_role("button", name="Prepare introduction ↗").click()
+    page.locator("#draft-body").wait_for(state="visible")
+    page.locator("#draft-body").fill("My edited introduction for Baylor.")
+    page.get_by_role("button", name="Save edits", exact=True).click()
+    page.get_by_text("Introduction edits saved.", exact=True).wait_for()
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.get_by_role("button", name="Copy introduction", exact=True).click()
+    page.get_by_text("COPIED", exact=True).wait_for()
+    assert "My edited introduction" in page.evaluate("navigator.clipboard.readText()")
+    page.reload()
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    assert page.locator("#draft-body").input_value() == "My edited introduction for Baylor."
+    assert form.locator('[name="name"]').input_value() == "Jordan"
+    page.get_by_text("Agent activity", exact=False).click()
+    page.get_by_text("compare_recruit_with_program", exact=False).first.wait_for()
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.screenshot(path="/private/tmp/roger-mobile.png")
