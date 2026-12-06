@@ -1,0 +1,29 @@
+"""Verify the public session boundary preserves isolation and operation ownership.
+
+The tests exercise real profile validation and cancellation-safe ownership;
+there is no database, expiration process, or mock of internal state."""
+
+import pytest
+
+from src.memory.store import SessionStore, SessionBusy
+
+
+def test_profiles_are_isolated_and_busy_ownership_is_always_released() -> None:
+    """An invalid edit or interrupted operation must not corrupt another session."""
+    store: SessionStore = SessionStore()
+    first = store.create_session()
+    second = store.create_session()
+    store.update_profile(first.id, {"name": "Jordan", "annual_budget": 25000})
+    assert store.read_session(second.id).profile.name is None
+    with pytest.raises(ValueError):
+        store.update_profile(first.id, {"annual_budget": -1})
+    assert store.read_session(first.id).profile.annual_budget == 25000
+    with pytest.raises(RuntimeError, match="interrupted"):
+        with store.own_operation(first.id):
+            with pytest.raises(SessionBusy):
+                with store.own_operation(first.id):
+                    pass
+            raise RuntimeError("interrupted")
+    with store.own_operation(first.id):
+        assert store.read_session(first.id).busy
+    assert not store.read_session(first.id).busy
