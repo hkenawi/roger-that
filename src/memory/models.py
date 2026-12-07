@@ -14,7 +14,6 @@ from pydantic import (
     field_validator,
 )
 
-from src.config.constants import RUNTIME
 from src.config.constants import MessageRole
 from src.recruiting_data.constants import WORKBOOK
 
@@ -25,11 +24,10 @@ class DegreeLevel(StrEnum):
 
 
 class RecruitingPath(StrEnum):
-    """Distinguish first-time and transfer recruiting without inferring a route."""
+    """Distinguish freshman and transfer recruiting without inferring a route."""
 
-    FIRST_TIME = "first-time"
-    TRANSFER = "transfer"
-    UNDECIDED = RUNTIME.unknowns.UNDECIDED.value
+    FRESHMAN = "Freshman"
+    TRANSFER = "Transfer"
 
 
 class TeamCategory(StrEnum):

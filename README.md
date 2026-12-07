@@ -1,6 +1,6 @@
 # Roger
 
-Roger helps first-time and transfer college-tennis recruits explore programs,
+Roger helps freshman and transfer college-tennis recruits explore programs,
 compare their goals with a workbook test snapshot, keep a shortlist, and prepare
 an editable coach introduction. Facts are historical, ratings may be generated,
 and sessions disappear when the backend restarts. No live research or email sending.
@@ -48,7 +48,7 @@ food/housing is separate. Temporary comparisons do not update the saved profile.
 
 Try these three queries in sequence:
 
-1. “I'm Jordan, a first-time recruit for men's tennis in Fall 2027. My self-reported singles UTR is 11 and doubles UTR is 12; I have no match history to share. My singles goal is to compete for a roster place, and my doubles goal is undecided. I want a bachelor's in Computer Science, require Texas, am a Texas resident, and have a $60,000 annual tuition-and-required-fees ceiling. Recommend up to five programs.” Expect clarified or saved profile facts and bounded eligible options with snapshot limitations.
+1. “I'm Jordan, a freshman recruit for men's tennis in Fall 2027. My self-reported singles UTR is 11 and doubles UTR is 12; I have no match history to share. My singles goal is to compete for a roster place, and my doubles goal is undecided. I want a bachelor's in Computer Science, require Texas, am a Texas resident, and have a $60,000 annual tuition-and-required-fees ceiling. Recommend up to five programs.” Expect clarified or saved profile facts and bounded eligible options with snapshot limitations.
 2. “What if my tuition-and-required-fees ceiling were $50,000 for Baylor? Keep this temporary and compare singles and doubles separately.” Expect the $58,100 snapshot fee to exceed that ceiling by $8,100, without changing the saved $60,000 budget or guaranteeing lineup positions.
 3. “Save Baylor to my shortlist and prepare a short coach introduction from my saved facts. Omit anything I haven't provided.” Expect one saved program and a reviewed, editable introduction. Copy it, refresh, and confirm it remains in the same live session.
 

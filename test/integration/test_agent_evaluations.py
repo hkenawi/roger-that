@@ -61,7 +61,7 @@ async def test_real_agent_prepares_factual_copyable_introduction(
             "singles_rating": 11,
             "major": "Computer Science",
             "degree_level": "Undergraduate",
-            "recruiting_path": "first-time",
+            "recruiting_path": "Freshman",
             "arrival_season": "2027",
         },
     )
@@ -166,7 +166,7 @@ async def test_real_agent_recommends_supported_programs_after_complete_interview
         session.id,
         {
             "name": "Jordan",
-            "recruiting_path": "first-time",
+            "recruiting_path": "Freshman",
             "team": "Men",
             "arrival_season": "Fall 2027",
             "singles_goal": "compete for a roster place",

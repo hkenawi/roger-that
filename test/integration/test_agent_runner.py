@@ -130,7 +130,7 @@ async def test_no_matches_is_an_accepted_honest_result(
     store.update_profile(
         session.id,
         {
-            "recruiting_path": "first-time",
+            "recruiting_path": "Freshman",
             "team": "Men",
             "arrival_season": "2027",
             "singles_goal": "undecided",

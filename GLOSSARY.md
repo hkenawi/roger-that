@@ -12,8 +12,8 @@ demonstration tennis evidence, and preparation of an introduction.
 A tennis player seeking a first college program or a transfer destination.
 _Avoid_: Prospect, candidate (when referring to the player).
 
-**First-time recruit**:
-A recruit pursuing their first college-team opportunity.
+**Freshman recruit**:
+A recruit seeking to join a college program as an entering freshman.
 
 **Transfer recruit**:
 A recruit already in college who is considering another college program.

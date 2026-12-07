@@ -25,7 +25,7 @@ def test_budget_filters_and_temporary_comparisons_use_confirmed_profile(
     profile: PlayerProfile = store.update_profile(
         session.id,
         {
-            "recruiting_path": "first-time",
+            "recruiting_path": "Freshman",
             "team": "Men",
             "arrival_season": "2027",
             "singles_goal": "compete",
@@ -110,7 +110,7 @@ def test_profile_normalizes_state_codes_and_keeps_degree_scope(
     profile: PlayerProfile = store.update_profile(
         session.id,
         {
-            "recruiting_path": "transfer",
+            "recruiting_path": "Transfer",
             "team": "Women",
             "arrival_season": "2027",
             "singles_goal": "undecided",

@@ -159,6 +159,10 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     page.get_by_text("What are your singles and doubles goals?", exact=False).wait_for()
     page.screenshot(path="/private/tmp/roger-desktop.png")
     form: Locator = page.locator("#profile-form")
+    assert form.locator('[name="recruiting_path"] option').all_text_contents() == [
+        "Freshman",
+        "Transfer",
+    ]
     for key, value in {
         "name": "Jordan",
         "arrival_season": "2027",
@@ -173,7 +177,7 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         form.locator(f'[name="{key}"]').fill(value)
     for key, value in {
         "team": "Men",
-        "recruiting_path": "first-time",
+        "recruiting_path": "Freshman",
         "degree_level": "Undergraduate",
     }.items():
         form.locator(f'[name="{key}"]').select_option(value)

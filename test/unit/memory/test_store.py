@@ -52,3 +52,16 @@ def test_unchanged_profile_edit_cannot_clear_an_outdated_assessment() -> None:
     store.update_profile(session.id, {"annual_budget": 40000})
     assert session.analysis_stale
     assert session.assessments[0].profile.annual_budget is None
+
+
+@pytest.mark.parametrize("path", ["Freshman", "Transfer"])
+def test_recruiting_path_accepts_only_freshman_or_transfer(path: str) -> None:
+    """Save either supported route and reject the removed undecided choice."""
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    assert (
+        store.update_profile(session.id, {"recruiting_path": path}).recruiting_path
+        == path
+    )
+    with pytest.raises(ValueError):
+        store.update_profile(session.id, {"recruiting_path": "undecided"})

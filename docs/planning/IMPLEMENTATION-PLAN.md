@@ -35,7 +35,7 @@ sending were created by this implementation.
 
 ## 1. Application description
 
-Roger is a conversational college-tennis recruiting adviser for first-time and
+Roger is a conversational college-tennis recruiting adviser for freshman and
 transfer recruits pursuing men's or women's programs. It helps a player describe
 their goals, find suitable programs in the supplied workbook, understand the
 available school and tennis evidence, maintain a shortlist, and prepare an
