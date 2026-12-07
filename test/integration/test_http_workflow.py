@@ -69,7 +69,10 @@ def test_http_profile_chat_shortlist_draft_and_restore(
     )
     with TestClient(create_application(settings, dataset, runner)) as client:
         assert client.get("/health").json()["status"] == "ok"
-        assert client.get("/").status_code == 200
+        frontend_response: Response = client.get("/")
+        assert frontend_response.status_code == 200
+        assert "/app.js?v=" in frontend_response.text
+        assert client.get("/app.js").headers["cache-control"] == "no-store"
         session: dict[str, JsonValue] = client.post("/api/sessions").json()
         base: str = f"/api/sessions/{session['id']}"
         assert (

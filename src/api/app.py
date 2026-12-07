@@ -4,6 +4,7 @@ Excel is loaded once during startup. One worker owns all anonymous sessions;
 optional tracing exports in the background and never gates a chat response."""
 
 import asyncio
+import hashlib
 
 from pathlib import Path
 from langfuse import Langfuse
@@ -15,6 +16,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from fastapi.responses import (
     FileResponse,
+    HTMLResponse,
     JSONResponse,
 )
 
@@ -45,6 +47,7 @@ def create_application(
     """Build the HTTP interface with optional controlled external-model seams."""
     configuration: ApplicationSettings = settings or load_settings()
     frontend: Path = Path(__file__).resolve().parents[1] / "frontend"
+    cache_headers: dict[str, str] = {"Cache-Control": "no-store"}
 
     @asynccontextmanager
     async def manage_lifecycle(application: FastAPI) -> AsyncIterator[None]:
@@ -109,19 +112,31 @@ def create_application(
         """Confirm process readiness after the workbook lifecycle has completed."""
         return {"status": "ok"}
 
-    @application.get("/", response_class=FileResponse)
-    async def read_frontend() -> FileResponse:
-        """Serve the single plain HTML entry point."""
-        return FileResponse(frontend / "index.html")
+    @application.get("/", response_class=HTMLResponse)
+    async def read_frontend() -> HTMLResponse:
+        """Serve HTML with content-versioned assets to prevent stale-script mismatches."""
+        content: str = (frontend / "index.html").read_text()
+        for asset in frontend.iterdir():
+            if asset.suffix in (".js", ".css"):
+                version: str = hashlib.sha256(asset.read_bytes()).hexdigest()[:12]
+                content = content.replace(
+                    f'"/{asset.name}"',
+                    f'"/{asset.name}?v={version}"',
+                )
+        return HTMLResponse(content, headers=cache_headers)
 
     @application.get("/styles.css", response_class=FileResponse)
     async def read_styles() -> FileResponse:
         """Serve only the intended stylesheet asset."""
-        return FileResponse(frontend / "styles.css", media_type="text/css")
+        return FileResponse(
+            frontend / "styles.css", media_type="text/css", headers=cache_headers
+        )
 
     @application.get("/app.js", response_class=FileResponse)
     async def read_javascript() -> FileResponse:
         """Serve only the intended browser script asset."""
-        return FileResponse(frontend / "app.js", media_type="text/javascript")
+        return FileResponse(
+            frontend / "app.js", media_type="text/javascript", headers=cache_headers
+        )
 
     return application
