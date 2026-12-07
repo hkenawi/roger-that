@@ -11,7 +11,9 @@ from fastapi import (
     HTTPException,
 )
 
+from src.config.constants import RUNTIME
 from src.agents.models import TurnOutcome
+from src.memory.models import ChatMessage
 from src.memory.store import PlayerSession
 from src.agents.generator.tools import TOOLS
 from src.memory.models import AssessmentSnapshot
@@ -130,6 +132,24 @@ async def update_profile(
     resources: ApplicationResources = _read_resources(request)
     with resources.store.own_operation(session_id) as session:
         resources.store.update_profile(session_id, body.changes)
+        acknowledgment: str = (
+            "Great, now I know your preferences. Ask me a specific question about "
+            "a school, compare your options, or ask me to find matching programs."
+        )
+        if session.analysis_stale:
+            acknowledgment += " Would you like an updated analysis?"
+        session.messages.append(
+            ChatMessage(
+                role=RUNTIME.roles.ASSISTANT,
+                content=acknowledgment,
+            )
+        )
+        session.history.append(
+            {
+                "role": RUNTIME.roles.ASSISTANT.value,
+                "content": acknowledgment,
+            }
+        )
     return _create_session_view(resources, session)
 
 

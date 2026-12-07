@@ -115,7 +115,8 @@ def test_http_profile_chat_shortlist_draft_and_restore(
         restored: dict[str, JsonValue] = client.get(base).json()
         assert restored["draft"]["subject"] == "Edited subject"
         assert restored["draft"]["user_edited"]
-        assert len(restored["messages"]) == 2
+        assert len(restored["messages"]) == 3
+        assert "now I know your preferences" in restored["messages"][0]["content"]
         assert len(restored["shortlist"]) == 1
         assert client.get("/api/sessions/missing").status_code == 404
         assert (

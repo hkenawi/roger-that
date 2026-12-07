@@ -160,7 +160,11 @@ class RecruitingTurnRunner:
             outcome.tool_calls = context.tool_calls
             session.activity.extend(context.tool_calls)
             session.messages.append(
-                ChatMessage(role=RUNTIME.roles.ASSISTANT, content=outcome.message)
+                ChatMessage(
+                    role=RUNTIME.roles.ASSISTANT,
+                    content=outcome.message,
+                    tool_calls=list(context.tool_calls),
+                )
             )
             return outcome
 

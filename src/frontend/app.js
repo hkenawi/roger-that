@@ -3,7 +3,7 @@
 "use strict";
 const SESSION_KEY = "roger.session";
 const $ = (selector) => document.querySelector(selector);
-const state = { session: null, busy: false };
+const state = { session: null, busy: false, pendingMessage: null };
 const money = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
 const numericFields = new Set(["annual_budget", "singles_rating", "doubles_rating"]);
 const arrayFields = new Set(["states", "divisions", "video_links"]);
@@ -50,9 +50,20 @@ function renderMessages() {
   const container = $("#messages");
   container.replaceChildren();
   const messages = state.session.messages.length ? state.session.messages : [{
-    role: "assistant", content: "Hi, I'm Roger. Tell me where you are in your recruiting journey and what you'd like help with. We'll take it one step at a time.",
+    role: "assistant", content: "Hi, I'm Roger. If you haven't set your profile yet, take a moment to do that and click Save profile before we continue. Then ask me a specific question about your recruiting goals or a school.",
   }];
-  messages.forEach(message => {
+  const displayed = [...messages];
+  if (state.pendingMessage !== null) displayed.push({role: "user", content: state.pendingMessage});
+  if (state.busy && state.pendingMessage !== null) displayed.push({role: "assistant", content: "Roger is working…"});
+  displayed.forEach(message => {
+    if (message.role === "assistant") {
+      for (const call of message.tool_calls || []) {
+        const item = element("details", "tool-call");
+        item.append(element("summary", "", `Tool call · ${call.name} · ${call.duration_ms} ms${call.succeeded ? "" : " · error"}`));
+        item.append(element("pre", "", JSON.stringify({arguments: call.arguments, result: call.result}, null, 2)));
+        container.append(item);
+      }
+    }
     const node = element("div", `message ${message.role}`);
     node.append(element("span", "speaker", message.role === "user" ? "YOU" : "ROGER"));
     // Minimal bold rendering with text nodes; no HTML interpretation.
@@ -63,7 +74,7 @@ function renderMessages() {
     container.append(node);
   });
   container.scrollTop = container.scrollHeight;
-  $("#suggestions").hidden = state.session.messages.length > 0;
+  $("#suggestions").hidden = state.session.messages.length > 0 || state.pendingMessage !== null;
 }
 function renderProfile() {
   const form = $("#profile-form");
@@ -151,19 +162,7 @@ function renderDraft() {
   $("#draft-subject").value = draft ? draft.subject : "";
   $("#draft-body").value = draft ? draft.body : "";
 }
-function renderActivity() {
-  const container = $("#activity");
-  container.replaceChildren();
-  if (!state.session.activity.length) container.append(element("p", "muted", "Completed tool calls will appear here after Roger responds."));
-  state.session.activity.forEach(call => {
-    const item = element("details", "tool-call");
-    item.append(element("summary", "", `${call.name} · ${call.duration_ms} ms${call.succeeded ? "" : " · error"}`));
-    item.append(element("h4", "", "Arguments"), element("pre", "", JSON.stringify(call.arguments, null, 2)));
-    item.append(element("h4", "", "Result"), element("pre", "", JSON.stringify(call.result, null, 2)));
-    container.append(item);
-  });
-}
-function render() {renderMessages(); renderProfile(); renderPrograms(); renderShortlist(); renderDraft(); renderActivity();}
+function render() {renderMessages(); renderProfile(); renderPrograms(); renderShortlist(); renderDraft();}
 async function handleFailure(error) {
   if (error.status === 404 && error.message.includes("Session not found")) {
     state.session = await request("/api/sessions", "POST");
@@ -185,17 +184,23 @@ async function mutate(suffix, method, body, successMessage = "Saved.") {
 }
 async function sendMessage(query) {
   if (state.busy || !query.trim()) return;
-  $("#query").value = query;
+  state.pendingMessage = query;
+  $("#query").value = "";
   setBusy(true);
+  renderMessages();
   notice();
   try {
     const result = await request(basePath() + "/chat", "POST", {query});
     state.session = result.session;
+    state.pendingMessage = null;
     $("#query").value = "";
     render();
     if (["failed", "unavailable", "timed_out", "insufficient"].includes(result.outcome.review_status)) notice(result.outcome.message, true);
-  } catch (error) {await handleFailure(error);}
-  finally {setBusy(false); $("#query").focus();}
+  } catch (error) {
+    $("#query").value = query;
+    await handleFailure(error);
+  }
+  finally {setBusy(false); renderMessages(); $("#query").focus();}
 }
 $("#chat-form").addEventListener("submit", event => {event.preventDefault(); sendMessage($("#query").value);});
 $("#query").addEventListener("keydown", event => {
@@ -238,7 +243,7 @@ $("#copy-draft").addEventListener("click", async () => {
 $("#new-session").addEventListener("click", async () => {
   if (state.busy || !confirm("Start a fresh session? Your current tab will switch to an empty profile and conversation.")) return;
   setBusy(true);
-  try {state.session = await request("/api/sessions", "POST"); storeSessionId(state.session.id); render(); notice("New session ready.");}
+  try {state.pendingMessage = null; state.session = await request("/api/sessions", "POST"); storeSessionId(state.session.id); render(); notice("New session ready.");}
   catch (error) {notice(error.message, true);} finally {setBusy(false);}
 });
 async function initialize() {

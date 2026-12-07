@@ -41,7 +41,7 @@ uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers 1
 
 Open [localhost:8000](http://localhost:8000). Chat or edit **Your profile**, save
 programs, add notes, and ask for a school-specific introduction. Edit it and use
-**Copy introduction**; nothing is sent. Expand **Agent activity** for completed
+**Copy introduction**; nothing is sent. Expand **Tool call** rows inside the conversation for completed
 tool inputs/results. The browser tab restores its session after refresh while
 the backend retains it. Fees mean annual tuition and required fees for 2024–25;
 food/housing is separate. Temporary comparisons do not update the saved profile.

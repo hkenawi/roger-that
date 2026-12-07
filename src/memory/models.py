@@ -147,6 +147,7 @@ class ChatMessage(BaseModel):
 
     role: MessageRole
     content: str
+    tool_calls: list[ToolCallRecord] = Field(default_factory=list)
 
 
 class AssessmentSnapshot(BaseModel):

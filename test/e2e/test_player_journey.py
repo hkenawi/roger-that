@@ -12,6 +12,7 @@ import threading
 
 from collections.abc import Iterator
 from playwright.sync_api import Page
+from playwright.sync_api import Route
 from playwright.sync_api import Locator
 from openai.types.responses import ResponseFunctionToolCall
 
@@ -141,8 +142,20 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     page.set_viewport_size({"width": 1440, "height": 1100})
     page.goto(journey_url)
     page.wait_for_function("!document.querySelector('#send').disabled")
+    page.get_by_text("set your profile", exact=False).wait_for()
     page.locator("#query").fill("Help me find schools")
-    page.locator("#send").click()
+    pending: list[Route] = []
+    page.route("**/chat", lambda route: pending.append(route))
+    page.locator("#query").press("Enter")
+    page.locator("#messages .user").get_by_text(
+        "Help me find schools", exact=False
+    ).wait_for(timeout=1500)
+    page.locator("#messages .assistant").filter(has_text="Roger is working…").wait_for(
+        timeout=1500
+    )
+    assert page.locator("#query").input_value() == ""
+    pending[0].continue_()
+    page.unroute("**/chat")
     page.get_by_text("What are your singles and doubles goals?", exact=False).wait_for()
     page.screenshot(path="/private/tmp/roger-desktop.png")
     form: Locator = page.locator("#profile-form")
@@ -168,6 +181,9 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     form.locator('[name="location_confirmed"]').check()
     page.get_by_role("button", name="Save profile", exact=True).click()
     page.get_by_text("Profile saved.", exact=True).wait_for()
+    page.locator("#messages").get_by_text(
+        "now I know your preferences", exact=False
+    ).wait_for()
     page.locator("#query").fill("Find programs in Texas")
     page.locator("#send").click()
     page.get_by_role("heading", name="Baylor University", exact=True).wait_for()
@@ -207,8 +223,37 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         == "My edited introduction for Baylor."
     )
     assert form.locator('[name="name"]').input_value() == "Jordan"
-    page.get_by_text("Agent activity", exact=False).click()
-    page.get_by_text("compare_recruit_with_program", exact=False).first.wait_for()
+    assert page.locator("#messages .tool-call").count() == 4
+    page.locator("#messages .tool-call summary").first.click()
+    page.locator("#messages .tool-call pre").first.wait_for()
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.screenshot(path="/private/tmp/roger-mobile.png")
+
+
+@pytest.mark.browser
+def test_failed_send_preserves_input_and_retry_does_not_duplicate_message(
+    page: Page,
+    journey_url: str,
+) -> None:
+    """Keep an unsuccessful message recoverable and replace it after a retry."""
+    page.goto(journey_url)
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    page.route(
+        "**/chat",
+        lambda route: route.fulfill(
+            status=503,
+            content_type="application/json",
+            body='{"detail":"Connection unavailable. Please retry."}',
+        ),
+    )
+    page.locator("#query").fill("Help me find schools")
+    page.locator("#send").click()
+    page.get_by_text("Connection unavailable. Please retry.", exact=True).wait_for()
+    assert page.locator("#query").input_value() == "Help me find schools"
+    assert page.locator("#messages .user").count() == 1
+    assert "Roger is working…" not in page.locator("#messages").inner_text()
+    page.unroute("**/chat")
+    page.locator("#query").press("Enter")
+    page.get_by_text("What are your singles and doubles goals?", exact=False).wait_for()
+    assert page.locator("#messages .user").count() == 1

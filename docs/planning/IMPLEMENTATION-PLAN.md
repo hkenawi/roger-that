@@ -90,7 +90,7 @@ The initial journey is:
   or summarization. This does not mean placing the whole workbook into context:
   tools return only the relevant records and fields.
 - Export OpenTelemetry-compatible traces to Langfuse Cloud. The user-facing
-  **Agent Activity** tab shows actual tool calls after completion, not private
+  **Tool call** rows in the conversation shows actual tool calls after completion, not private
   reasoning, generated reasoning summaries, or critic narratives. No streaming,
   SSE, or polling is required.
 
@@ -454,7 +454,7 @@ Technical work:
   and introduction editing through small typed operations. Load shared data in
   startup lifecycle code and serve only the intended frontend assets publicly.
 - Build a single plain frontend with chat, a visible editable profile, shortlist,
-  introduction review/copy controls, and a collapsible completed tool-call tab.
+  introduction review/copy controls, and collapsible completed tool-call rows beside their replies.
 - Store the session identifier in `sessionStorage`. Restore retained work after
   refresh; if the server no longer recognizes it, explain the reset and start a
   fresh session. Disable conflicting controls during an active operation and
