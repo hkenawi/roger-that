@@ -78,7 +78,6 @@ class PlayerProfile(BaseModel):
     location_confirmed: bool = False
     divisions: list[str] = Field(default_factory=list)
     video_links: list[str] = Field(default_factory=list)
-    additional_notes: str | None = None
 
     @field_validator("residency_state")
     @classmethod
@@ -102,7 +101,6 @@ class PlayerProfile(BaseModel):
             "arrival_season",
             "singles_goal",
             "doubles_goal",
-            "tennis_background",
             "degree_level",
             "major",
         )

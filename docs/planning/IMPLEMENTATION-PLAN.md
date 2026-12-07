@@ -43,10 +43,12 @@ editable introduction to a coach.
 
 The initial journey is:
 
-1. Establish the player's recruiting path, team category, arrival season,
-   separate singles/doubles goals, available tennis evidence, academic interest,
-   and financial/geographic requirements. Allow explicit unknown or undecided
-   answers. Ask relevant follow-ups before a broad recommendation.
+1. Establish the player's recruiting path (Freshman or Transfer), team category,
+   arrival season, ratings, academic interest, and financial/geographic
+   requirements through the profile. Ask about separate singles/doubles goals
+   conversationally when school recommendations are requested. Ask for optional
+   tennis background when preparing an introduction. Goals, tennis background,
+   and general player notes are not profile-form fields.
 2. Use lookup and calculation tools to investigate the workbook and present up
    to five matching programs, with reasons and evidence limitations. Offer more
    options on request; do not invent matches when fewer than five qualify.

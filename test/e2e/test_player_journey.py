@@ -58,6 +58,16 @@ def journey_url(dataset: RecruitingDataset) -> Iterator[str]:
                 kind="interview", message="What are your singles and doubles goals?"
             ).model_dump_json(),
             create_call(
+                "update_player_profile",
+                {
+                    "changes": [
+                        {"field": "singles_goal", "value": "compete"},
+                        {"field": "doubles_goal", "value": "undecided"},
+                    ]
+                },
+                "goals-1",
+            ),
+            create_call(
                 "find_matching_programs",
                 {"school_query": "Baylor", "offset": 0},
                 "find-1",
@@ -159,6 +169,13 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     page.get_by_text("What are your singles and doubles goals?", exact=False).wait_for()
     page.screenshot(path="/private/tmp/roger-desktop.png")
     form: Locator = page.locator("#profile-form")
+    for field in (
+        "singles_goal",
+        "doubles_goal",
+        "tennis_background",
+        "additional_notes",
+    ):
+        assert form.locator(f'[name="{field}"]').count() == 0
     assert form.locator('[name="recruiting_path"] option').all_text_contents() == [
         "Freshman",
         "Transfer",
@@ -166,9 +183,6 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     for key, value in {
         "name": "Jordan",
         "arrival_season": "2027",
-        "singles_goal": "compete",
-        "doubles_goal": "undecided",
-        "tennis_background": "UTR 11",
         "major": "Computer Science",
         "annual_budget": "60000",
         "residency_state": "TX",
@@ -188,7 +202,9 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     page.locator("#messages").get_by_text(
         "now I know your preferences", exact=False
     ).wait_for()
-    page.locator("#query").fill("Find programs in Texas")
+    page.locator("#query").fill(
+        "Find programs in Texas. My singles goal is to compete; my doubles goal is undecided."
+    )
     page.locator("#send").click()
     page.get_by_role("heading", name="Baylor University", exact=True).wait_for()
     page.get_by_role("button", name="Save to shortlist +").click()
@@ -227,7 +243,7 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         == "My edited introduction for Baylor."
     )
     assert form.locator('[name="name"]').input_value() == "Jordan"
-    assert page.locator("#messages .tool-call").count() == 4
+    assert page.locator("#messages .tool-call").count() == 5
     page.locator("#messages .tool-call summary").first.click()
     page.locator("#messages .tool-call pre").first.wait_for()
     page.set_viewport_size({"width": 390, "height": 844})

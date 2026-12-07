@@ -30,7 +30,6 @@ def test_budget_filters_and_temporary_comparisons_use_confirmed_profile(
             "arrival_season": "2027",
             "singles_goal": "compete",
             "doubles_goal": "undecided",
-            "tennis_background": "UTR 11",
             "singles_rating": 11,
             "degree_level": "Undergraduate",
             "credential": "Bachelor's degree",
