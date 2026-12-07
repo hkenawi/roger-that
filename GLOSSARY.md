@@ -208,6 +208,16 @@ An authored fictional tennis environment associated with a real program for
 demonstration and evaluation.
 _Avoid_: Actual roster, discovered team evidence.
 
+**Recruiting opportunity score**:
+A 0–100 assessment of a recruit's athletic fit for a named team under stated
+rating and turnover assumptions, with the relevant discipline identified.
+_Avoid_: Selection probability, admission odds, guaranteed roster place.
+
+**Assumed senior departure**:
+A senior treated as leaving for a comparison scenario without confirmation of
+that player's actual departure.
+_Avoid_: Confirmed departure, confirmed recruiting vacancy.
+
 **Derived assessment**:
 A conclusion drawn from identified inputs, rather than an independently observed
 fact.
