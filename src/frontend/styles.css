@@ -599,3 +599,13 @@ footer .wordmark {
     transition:none!important
   }
 }
+
+.score-block {
+  border-top:1px solid var(--line);
+  margin-top:18px;
+  padding-top:12px;
+}
+.score-block h4 {
+  font-size:12px;
+  margin:0;
+}

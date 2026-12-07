@@ -62,6 +62,20 @@ The initial journey is:
    at a time, allow edits and pasted video links, and provide **Copy
    introduction** with **Draft ready** and **Copied** states.
 
+### Recruiting opportunity score
+
+The accepted extension in ADR 0028 adds an explained 0–100 athletic score for a
+named program. Singles/doubles requests use that discipline; an unspecified
+request combines both equally. Seniors are assumed to leave, and this assumption
+is disclosed. Python calculates returning-player lower-quartile benchmarks,
+`50 + 25 × UTR gap` rating points bounded to 0–100, and one
+`15 × senior fraction` adjustment before bounding the final result. Missing
+required ratings or benchmarks leave the score unavailable. Weights and algorithm
+version live together in `src/recruiting_data/opportunity.py` for later revision.
+This is separate from hard school-selection criteria and is not a probability,
+a roster-size rule, or a guarantee of playing time. Tool results and evidence
+cards expose components, sample sizes, rating flags, and limitations.
+
 ### Runtime and ownership
 
 - FastAPI serves the HTTP interface and a plain HTML/CSS/JavaScript frontend.

@@ -2,7 +2,7 @@
 
 Hard requirements are evaluated per member institution, so consortium costs and
 academic records cannot be combined into an invented school. Stable alphabetical
-ordering provides reproducibility without a numerical fit score. Direct school
+ordering provides reproducibility without a composite school-selection score. Direct school
 lookups remain available even when a program fails the player's requirements."""
 
 from typing import cast
@@ -28,6 +28,12 @@ from src.recruiting_data.models import (
     CollegeRecord,
     ProgramRecord,
     RecruitingDataset,
+)
+from src.recruiting_data.opportunity import (
+    SCORING,
+    ScoreDiscipline,
+    OpportunityScore,
+    calculate_opportunity_score,
 )
 
 
@@ -91,6 +97,7 @@ class ProgramComparison(BaseModel):
     temporary: bool
     institutions: list[InstitutionComparison]
     ratings: RatingComparison
+    opportunity: OpportunityScore
     limitation: str = COMPARISON.limitation
 
 
@@ -232,6 +239,7 @@ def compare_recruit_with_program(
     profile: PlayerProfile,
     program_id: str,
     overrides: dict[str, JsonValue] | None = None,
+    discipline: ScoreDiscipline | str = SCORING.disciplines.BOTH,
 ) -> ProgramComparison:
     """Calculate costs and separate rating deltas without changing saved state."""
     values: dict[str, JsonValue] = profile.model_dump(
@@ -262,6 +270,7 @@ def compare_recruit_with_program(
         program=program,
         profile=effective,
         temporary=bool(overrides),
+        opportunity=calculate_opportunity_score(effective, players, discipline),
         institutions=[
             _compare_institution(dataset, effective, member)
             for member in program.institution_ids

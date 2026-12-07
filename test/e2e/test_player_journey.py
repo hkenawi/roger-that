@@ -182,6 +182,8 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     ]
     for key, value in {
         "name": "Jordan",
+        "singles_rating": "11",
+        "doubles_rating": "12",
         "arrival_season": "2027",
         "major": "Computer Science",
         "annual_budget": "60000",
@@ -207,6 +209,12 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     )
     page.locator("#send").click()
     page.get_by_role("heading", name="Baylor University", exact=True).wait_for()
+    page.locator("#programs").get_by_text(
+        "Recruiting opportunity score", exact=True
+    ).wait_for(timeout=1500)
+    page.locator("#programs").get_by_text(
+        "All listed seniors are assumed to leave", exact=False
+    ).wait_for(timeout=1500)
     page.get_by_role("button", name="Save to shortlist +").click()
     page.get_by_text("1 SAVED", exact=True).wait_for()
     page.locator("#shortlist textarea").fill("Ask about Computer Science")

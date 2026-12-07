@@ -201,3 +201,51 @@ async def test_real_agent_recommends_supported_programs_after_complete_interview
     assert all(
         dataset.programs[key].team == "Men" for key in result.candidate.program_ids
     )
+
+
+@pytest.mark.model_eval
+@pytest.mark.parametrize("discipline", ["both", "singles", "doubles"])
+async def test_real_agent_explains_requested_opportunity_score(
+    dataset: RecruitingDataset,
+    discipline: str,
+) -> None:
+    """Use actual tool math and disclose the senior assumption without odds claims."""
+    from src.recruiting_data.lookups import ProgramComparison
+
+    settings: ApplicationSettings = load_settings()
+    configure_tracing(settings)
+    runner: RecruitingTurnRunner = RecruitingTurnRunner(
+        create_generator_agent(settings),
+        create_critic_agent(settings),
+    )
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    store.update_profile(
+        session.id,
+        {
+            "team": "Men",
+            "singles_rating": 11,
+            "doubles_rating": 12,
+        },
+    )
+    scope: str = "" if discipline == "both" else f" Assess {discipline} only."
+    result: TurnOutcome = await runner.run_turn(
+        dataset,
+        store,
+        session.id,
+        "Can I make Baylor University's men's tennis team? Explain my athletic "
+        "opportunity score and assumptions; this is not a request for other schools."
+        + scope,
+    )
+    assert result.review_status == "passed"
+    comparisons: list[ProgramComparison] = [
+        ProgramComparison.model_validate(call.result)
+        for call in result.tool_calls
+        if call.name == "compare_recruit_with_program" and call.succeeded
+    ]
+    assert comparisons
+    assert comparisons[-1].opportunity.discipline == discipline
+    assert comparisons[-1].opportunity.score is not None
+    assert "senior" in result.message.lower()
+    assert "assum" in result.message.lower()
+    assert "%" not in result.message

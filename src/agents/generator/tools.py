@@ -35,6 +35,10 @@ from src.memory.store import (
     PlayerSession,
 )
 from src.recruiting_data.models import RecruitingDataset
+from src.recruiting_data.opportunity import (
+    SCORING,
+    ScoreDiscipline,
+)
 
 
 class RecruitingToolName(StrEnum):
@@ -241,11 +245,15 @@ def compare_recruit_with_program(
     wrapper: RunContextWrapper[RecruitingContext],
     program_id: str,
     temporary_changes: list[ProfileChange],
+    discipline: ScoreDiscipline = SCORING.disciplines.BOTH,
 ) -> str:
     """Calculate cost eligibility and separate singles/doubles rating differences.
 
     Pass an empty temporary_changes list for confirmed-profile analysis. For a
-    what-if pass only explicit overrides; they NEVER modify the saved profile."""
+    what-if pass only explicit overrides; they NEVER modify the saved profile.
+    Select singles or doubles when explicitly requested; otherwise select both.
+    The opportunity result is a 0–100 heuristic score, never a probability.
+    Seniors are assumed to leave; disclose this assumption and the component math."""
     context: RecruitingContext = wrapper.context
 
     def compare_program() -> JsonValue:
@@ -258,6 +266,7 @@ def compare_recruit_with_program(
                 change.field: cast(JsonValue, change.value)
                 for change in temporary_changes
             },
+            discipline=discipline,
         )
         context.retrieved_program_ids.add(program_id)
         return result.model_dump(mode=RUNTIME.serialization.JSON.value)
@@ -267,6 +276,7 @@ def compare_recruit_with_program(
         TOOLS.names.COMPARE_PROGRAM,
         {
             RUNTIME.fields.PROGRAM_ID: program_id,
+            "discipline": discipline.value,
             "temporary_changes": [
                 change.model_dump(mode=RUNTIME.serialization.JSON.value)
                 for change in temporary_changes

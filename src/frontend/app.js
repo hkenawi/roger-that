@@ -114,6 +114,21 @@ function renderPrograms() {
     const delta = value => value === null ? "unknown" : (value > 0 ? "+" : "") + value.toFixed(2);
     card.append(element("p", "muted", `Singles vs No. 1 / 3 / 6 benchmarks: ${delta(ratings.singles_minus_first)} / ${delta(ratings.singles_minus_third)} / ${delta(ratings.singles_minus_sixth)}. Doubles vs roster median: ${delta(ratings.doubles_minus_roster_median)}.`));
     card.append(element("p", "muted", "No match histories or confirmed future roster changes. These differences do not predict lineup places."));
+    const opportunity = comparison.opportunity;
+    const score = element("section", "score-block");
+    score.append(element("h4", "", "Recruiting opportunity score"));
+    score.append(element("p", "cost", opportunity.score === null ? "Unavailable" : `${opportunity.score.toFixed(1)} / 100`));
+    score.append(element("p", "muted", `${opportunity.discipline === "both" ? "Combined singles + doubles" : opportunity.discipline} · Athletic fit score, not probability`));
+    const number = value => value === null ? "unknown" : value.toFixed(2);
+    opportunity.components.forEach(component => {
+      score.append(element("p", "muted", `${component.discipline}: your UTR ${number(component.recruit_rating)}; returning-roster lower quartile ${number(component.benchmark)}; gap ${number(component.rating_gap)}; rating score ${number(component.rating_score)} / 100. Based on ${component.returning_rating_count} ratings (${component.generated_returning_ratings} explicitly generated; ${component.missing_returning_ratings} missing).`));
+    });
+    if (opportunity.discipline === "both" && opportunity.rating_score !== null) score.append(element("p", "muted", `Equal average of singles and doubles rating scores: ${number(opportunity.rating_score)} / 100.`));
+    score.append(element("p", "muted", `${opportunity.senior_count} of ${opportunity.roster_count} players listed as seniors; turnover adjustment +${number(opportunity.senior_bonus)} points, applied once. ${opportunity.unknown_senior_status_count} unknown senior statuses are retained in the comparison.`));
+    score.append(element("p", "muted", opportunity.assumption));
+    if (opportunity.unavailable_reasons.length) score.append(element("p", "muted", opportunity.unavailable_reasons.join(". ")));
+    score.append(element("p", "muted", opportunity.limitation));
+    card.append(score);
     const button = element("button", "secondary", state.session.shortlist.some(entry => entry.program_id === program.id) ? "Saved to shortlist ✓" : "Save to shortlist +");
     button.addEventListener("click", () => {
       if (state.session.shortlist.some(entry => entry.program_id === program.id)) {

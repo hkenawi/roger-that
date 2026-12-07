@@ -24,9 +24,22 @@ actual departures or available recruiting places. Do not introduce a roster-size
 limit. Keep roster-entry assessment distinct from a claim of regular match play.
 Missing discipline evidence must be disclosed rather than silently substituted.
 
-The exact benchmark, rating-to-points conversion, combined weighting, senior
-adjustment, and missing-data behavior remain to be agreed before implementation.
-This ADR records the accepted meaning and scope, not a completed scoring tool.
+Use the returning players' linearly interpolated 25th-percentile rating as the
+benchmark in each requested discipline. Calculate rating points as
+`50 + 25 × (recruit UTR − benchmark)`, bounded to 0–100. For an unspecified
+discipline, equally average the singles and doubles rating points. Add
+`15 × (listed seniors / original roster count)` once, bound the final result to
+0–100, and round it to two decimal places.
+
+Missing required recruit ratings or returning-player benchmarks produce an
+unavailable score with actionable reasons; a combined result requires both
+disciplines. Unknown senior statuses remain in the returning comparison and
+are disclosed. Preserve sample sizes and generated-rating counts.
+
+Keep the replaceable anchors together in `ScoringParameters` in
+`src/recruiting_data/opportunity.py`, with an algorithm version returned alongside
+the results. The founder approved this initial heuristic for implementation and
+expects the algorithm to be adjustable as the project develops.
 
 ## Why this decision
 

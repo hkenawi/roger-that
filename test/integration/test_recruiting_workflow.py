@@ -136,3 +136,25 @@ def test_profile_normalizes_state_codes_and_keeps_degree_scope(
         subject.level == "Graduate"
         for subject in lamar.institutions[0].matching_subjects
     )
+
+
+def test_program_comparison_exposes_requested_opportunity_score(
+    dataset: RecruitingDataset,
+) -> None:
+    """Apply the same scoring function to actual workbook player rows."""
+    profile: PlayerProfile = PlayerProfile(singles_rating=11, doubles_rating=12)
+    baylor: ProgramCandidate = find_matching_programs(
+        dataset, profile, "Baylor"
+    ).programs[0]
+    comparison: ProgramComparison = compare_recruit_with_program(
+        dataset,
+        profile,
+        baylor.program_id,
+        discipline="singles",
+    )
+    assert comparison.opportunity.discipline == "singles"
+    assert comparison.opportunity.senior_count == 4
+    assert comparison.opportunity.roster_count == 10
+    assert comparison.opportunity.senior_bonus == 6
+    assert len(comparison.opportunity.components) == 1
+    assert comparison.opportunity.components[0].returning_rating_count == 6

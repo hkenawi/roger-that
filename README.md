@@ -11,7 +11,7 @@ and sessions disappear when the backend restarts. No live research or email send
 - `update_player_profile`: validate and save explicit profile changes.
 - `find_matching_programs`: apply hard requirements and return up to five programs.
 - `read_program_evidence`: retrieve school, coach, roster, subject, and ranking records.
-- `compare_recruit_with_program`: calculate fees and separate singles/doubles differences, including temporary what-ifs.
+- `compare_recruit_with_program`: calculate fees, singles/doubles differences, and a 0–100 athletic opportunity score, including temporary what-ifs.
 - `save_shortlist_entry`: save a selected program and player notes without duplicates.
 - `remove_shortlist_entry`: remove a saved program.
 - OpenAI Agents SDK + Gemini: run typed tools and generator–critic review (`src/agents/`).
