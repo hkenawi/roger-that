@@ -225,20 +225,6 @@ textarea {
   grid-template-columns:1fr 1fr;
   gap:12px
 }
-.checkbox {
-  flex-direction:row;
-  align-items:flex-start;
-  font-weight:400;
-  color:var(--muted);
-  line-height:1.5
-}
-.checkbox input {
-  width:14px;
-  height:14px;
-  margin:1px 0;
-  accent-color:var(--green);
-  flex-shrink:0
-}
 .primary,.secondary {
   font-size:12px;
   font-weight:600;

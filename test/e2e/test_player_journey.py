@@ -165,6 +165,10 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         "doubles_goal",
         "tennis_background",
         "additional_notes",
+        "credential",
+        "major_strength",
+        "budget_confirmed",
+        "location_confirmed",
     ):
         assert form.locator(f'[name="{field}"]').count() == 0
     assert form.locator('[name="recruiting_path"] option').all_text_contents() == [
@@ -188,8 +192,6 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         "degree_level": "Undergraduate",
     }.items():
         form.locator(f'[name="{key}"]').select_option(value)
-    form.locator('[name="budget_confirmed"]').check()
-    form.locator('[name="location_confirmed"]').check()
     page.get_by_role("button", name="Save profile", exact=True).click()
     page.get_by_text("Profile saved.", exact=True).wait_for()
     page.locator("#messages").get_by_text(

@@ -80,8 +80,7 @@ function renderProfile() {
   Object.entries(state.session.profile).forEach(([key, value]) => {
     const field = form.elements.namedItem(key);
     if (!field) return;
-    if (field.type === "checkbox") field.checked = Boolean(value);
-    else if (Array.isArray(value)) field.value = value.join(", ");
+    if (Array.isArray(value)) field.value = value.join(", ");
     else field.value = value === null ? "" : value;
   });
   $("#reanalysis").hidden = !state.session.analysis_stale;
@@ -218,12 +217,11 @@ $("#profile-form").addEventListener("submit", event => {
   Array.from(event.target.elements).forEach(field => {
     if (!field.name) return;
     let value;
-    if (field.type === "checkbox") value = field.checked;
-    else if (numericFields.has(field.name)) value = field.value.trim() === "" ? null : Number(field.value);
+    if (numericFields.has(field.name)) value = field.value.trim() === "" ? null : Number(field.value);
     else if (arrayFields.has(field.name)) value = field.value.split(/,/).map(item => item.trim()).filter(Boolean);
     else value = field.value.trim() || null;
     if (["states", "residency_state"].includes(field.name) && value) value = Array.isArray(value) ? value.map(item => item.toUpperCase()) : value.toUpperCase();
-    if (JSON.stringify(value) !== JSON.stringify(state.session.profile[field.name])) changes[field.name] = value;
+    if (["annual_budget", "states"].includes(field.name) || JSON.stringify(value) !== JSON.stringify(state.session.profile[field.name])) changes[field.name] = value;
   });
   mutate("/profile", "PATCH", {changes}, "Profile saved.");
 });

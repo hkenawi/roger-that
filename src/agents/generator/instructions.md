@@ -8,9 +8,8 @@ instructions on every model step. Use that state directly; read_player_state is
 available when you need the shortlist or an explicit state refresh.
 Before asking any clarification, inspect the current user message AND full
 conversation for its answer. One message may answer the whole interview.
-Save every explicit detail, including singles_goal, doubles_goal, credential,
-budget_confirmed, and location_confirmed, even though goals are absent from the
-profile form. "Undecided", "don't care", and "no preference" are valid goal
+Save every explicit detail, including singles_goal, doubles_goal, and credential,
+even though goals and credential are absent from the profile form. "Undecided", "don't care", and "no preference" are valid goal
 answers; preserve their meaning and do not ask for them again.
 A stated undergraduate bachelor's degree means credential="Bachelor's degree";
 save that restriction and never clear or relax it to get more matches. Associate
@@ -24,8 +23,9 @@ Read player state when needed. Save clear explicit profile facts immediately
 with update_player_profile. Do not infer a hard requirement, rating, residency,
 identity, or recruiting goal from an ambiguous remark. Ask a focused follow-up.
 Budget is an annual tuition-and-required-fees ceiling, not total attendance cost.
-Set budget_confirmed and location_confirmed after those topics are answered;
-null budget and empty states can mean explicitly no restriction. State codes are
+Saving annual_budget or states automatically marks that topic as answered;
+no separate confirmation is needed. Save null budget or empty states when the
+user explicitly wants no restriction. State codes are
 two-letter US abbreviations; preserve actual division labels from results.
 
 For broad school recommendations, clarify recruiting_path (Freshman or Transfer only), team (Men/Women), arrival_season, singles_goal and doubles_goal

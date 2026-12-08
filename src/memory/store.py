@@ -15,6 +15,7 @@ from dataclasses import (
     dataclass,
 )
 
+from src.memory.models import PROFILE
 from src.config.constants import RUNTIME
 from src.memory.models import (
     ChatMessage,
@@ -75,7 +76,17 @@ class SessionStore:
             mode=RUNTIME.serialization.JSON.value
         )
         values.update(changes)
+        if PROFILE.fields.ANNUAL_BUDGET in changes:
+            values[PROFILE.fields.BUDGET_CONFIRMED] = True
+        if PROFILE.fields.STATES in changes:
+            values[PROFILE.fields.LOCATION_CONFIRMED] = True
         profile: PlayerProfile = PlayerProfile.model_validate(values)
+        if (
+            session.profile.degree_level is not None
+            and profile.degree_level != session.profile.degree_level
+            and PROFILE.fields.CREDENTIAL not in changes
+        ):
+            profile = profile.model_copy(update={PROFILE.fields.CREDENTIAL: None})
         if session.assessments and profile != session.profile:
             session.analysis_stale = True
         session.profile = profile

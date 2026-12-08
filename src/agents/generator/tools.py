@@ -154,9 +154,9 @@ def update_player_profile(
 ) -> str:
     """Save only explicit user profile changes. Clarify ambiguous facts first.
 
-    Use exact PlayerProfile field names from read_player_state. Set
-    budget_confirmed/location_confirmed when the player answers those topics,
-    including no restriction. Save singles_goal and doubles_goal when supplied in
+    Use exact PlayerProfile field names from read_player_state. Saving annual_budget
+    or states automatically marks that topic as answered. Explicit null budget
+    and empty states mean no restriction; no confirmation flag is needed. Save singles_goal and doubles_goal when supplied in
     conversation, and save an explicit credential such as Bachelor's degree.
     Preserve existing restrictions. Explicit unknown/undecided goals are valid."""
     context: RecruitingContext = wrapper.context

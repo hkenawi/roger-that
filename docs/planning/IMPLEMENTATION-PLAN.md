@@ -102,6 +102,16 @@ receives conversation prose and current evidence without duplicated historical
 tool payloads. Timeout results identify the actual processing stage while
 preserving the 120-second limit and bounded review policy.
 
+### Profile form simplification
+
+The profile form omits credential and subject-preference controls. Explicit
+credential and required/preferred subject statements can still be recorded in
+conversation. Saving a budget or location automatically marks that topic as
+answered; saving the form submits both values, including blank budget (no ceiling)
+and empty states (any location). No confirmation checkboxes are shown. Changing
+an established degree level clears an old credential unless the update supplies
+a new one; initial incremental profile capture preserves supplied credentials.
+
 ### Runtime and ownership
 
 - FastAPI serves the HTTP interface and a plain HTML/CSS/JavaScript frontend.

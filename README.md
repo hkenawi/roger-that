@@ -45,7 +45,9 @@ Open [localhost:8000](http://localhost:8000). Chat or edit **Your profile**, sav
 programs, and add your own notes. Expand **Tool call** rows inside the conversation for completed
 tool inputs/results. The browser tab restores its session after refresh while
 the backend retains it. Fees mean annual tuition and required fees for 2024–25;
-food/housing is separate. Temporary comparisons do not update the saved profile.
+food/housing is separate. Saving a blank budget means no ceiling; blank states
+mean any location. Entered values apply without confirmation checkboxes.
+Temporary comparisons do not update the saved profile.
 
 Try these three queries in sequence:
 

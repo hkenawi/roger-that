@@ -89,3 +89,61 @@ def test_conversational_profile_values_keep_goals_and_degree_credential() -> Non
     assert profile.credential == "Bachelor's degree"
     assert profile.singles_goal == "compete for a roster place"
     assert profile.doubles_goal == "undecided"
+
+
+@pytest.mark.parametrize("budget, states", [(60000, ["TX"]), (0, ["CA"]), (None, [])])
+def test_budget_and_location_are_answered_by_their_values(
+    budget: float | None,
+    states: list[str],
+) -> None:
+    """Explicit values, including unrestricted blanks, need no confirmation flag."""
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    store.update_profile(session.id, {"name": "Jordan"})
+    assert not session.profile.budget_confirmed
+    assert not session.profile.location_confirmed
+    profile: PlayerProfile = store.update_profile(
+        session.id,
+        {
+            "annual_budget": budget,
+            "states": list(states),
+        },
+    )
+    assert profile.budget_confirmed
+    assert profile.location_confirmed
+    assert profile.annual_budget == budget
+    assert profile.states == states
+
+
+def test_changing_degree_level_clears_a_hidden_incompatible_credential() -> None:
+    """A removed form control must not leave an invisible bachelor's restriction."""
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    store.update_profile(
+        session.id,
+        {
+            "degree_level": "Undergraduate",
+            "credential": "Bachelor's degree",
+        },
+    )
+    store.update_profile(session.id, {"degree_level": "undergraduate"})
+    assert session.profile.credential == "Bachelor's degree"
+    store.update_profile(session.id, {"degree_level": "Graduate"})
+    assert session.profile.credential is None
+    store.update_profile(
+        session.id,
+        {
+            "degree_level": "Graduate",
+            "credential": "Master's degree",
+        },
+    )
+    assert session.profile.credential == "Master's degree"
+
+
+def test_initial_degree_capture_preserves_an_already_saved_credential() -> None:
+    """Incremental conversation updates must not discard an explicit credential."""
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    store.update_profile(session.id, {"credential": "Bachelor's degree"})
+    store.update_profile(session.id, {"degree_level": "Undergraduate"})
+    assert session.profile.credential == "Bachelor's degree"
