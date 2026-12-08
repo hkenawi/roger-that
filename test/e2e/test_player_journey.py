@@ -138,6 +138,7 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     page.goto(journey_url)
     page.wait_for_function("!document.querySelector('#send').disabled")
     page.get_by_text("set your profile", exact=False).wait_for()
+    assert "workbook" not in page.locator("body").inner_text().lower()
     assert page.locator("#draft-introduction, #draft-form").count() == 0
     assert (
         page.get_by_role("button", name="Draft coach introduction", exact=True).count()
@@ -199,6 +200,7 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     )
     page.locator("#send").click()
     page.get_by_role("heading", name="Baylor University", exact=True).wait_for()
+    assert "workbook" not in page.locator("body").inner_text().lower()
     page.locator("#programs").get_by_text(
         "Recruiting opportunity score", exact=True
     ).wait_for(timeout=1500)

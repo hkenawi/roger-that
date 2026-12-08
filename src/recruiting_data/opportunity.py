@@ -47,7 +47,7 @@ class ScoringConfiguration:
         "vacancies are not confirmed. Incoming recruits are unknown."
     )
     limitation: str = (
-        "Workbook test snapshot; ratings may be generated or perturbed. "
+        "Available ratings may be generated or perturbed. "
         "This 0–100 athletic opportunity score is not a selection probability, "
         "admission assessment, or guarantee of roster membership or match play. "
         "Doubles ratings do not establish partnerships or actual match usage."

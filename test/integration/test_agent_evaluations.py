@@ -207,6 +207,8 @@ async def test_real_agent_explains_requested_opportunity_score(
     assert "senior" in result.message.lower()
     assert "assum" in result.message.lower()
     assert "%" not in result.message
+    assert "workbook" not in result.message.lower()
+    assert "searched the web" not in result.message.lower()
 
 
 @pytest.mark.model_eval

@@ -1,7 +1,7 @@
 # Roger
 
 Roger helps freshman and transfer college-tennis recruits explore programs,
-compare schools and athletic opportunity using a workbook test snapshot, and
+compare schools and athletic opportunity using available program data, and
 maintain a shortlist. Facts are historical, ratings may be generated,
 and sessions disappear when the backend restarts. No live research or email sending.
 
@@ -17,10 +17,10 @@ and sessions disappear when the backend restarts. No live research or email send
 - Structured output (Tools and Harnesses): validate generator answers and critic verdicts (`src/agents/models.py`).
 - RunContext / State (Tools and Harnesses): give tools trusted session context and retain player preferences (`src/agents/generator/tools.py`, `src/memory/store.py`).
 - Generator/Critic (Multi-Agent): use Gemini through the OpenAI Agents SDK with bounded review (`src/agents/runner.py`).
-- Pydantic + openpyxl: validate records and load the seven workbook sheets (`src/recruiting_data/`).
+- Pydantic + openpyxl: validate records and load the seven program-data collections (`src/recruiting_data/`).
 - FastAPI + HTML/CSS/JS: serve the chat and session profile (`src/api/`, `src/frontend/`, `src/memory/`).
 - OpenTelemetry + Langfuse: instrument agent/model/tool work; hosted export needs optional credentials (`src/observability/`).
-- pytest model checks: run fixed workbook scenarios with deterministic checks and explicit real-model cases (`test/integration/test_agent_evaluations.py`, `test/integration/test_recruiting_workflow.py`).
+- pytest model checks: run fixed program-data scenarios with deterministic checks and explicit real-model cases (`test/integration/test_agent_evaluations.py`, `test/integration/test_recruiting_workflow.py`).
 
 ## Usage
 

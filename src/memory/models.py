@@ -142,4 +142,4 @@ class AssessmentSnapshot(BaseModel):
     answer: str
     program_ids: list[str]
     evidence: list[ToolCallRecord]
-    provenance: str = "Workbook test snapshot; not live verification"
+    provenance: str = "Program records with retained source references and periods"

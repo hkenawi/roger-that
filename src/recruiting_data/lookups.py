@@ -149,10 +149,10 @@ def _compare_institution(
     if not unconstrained and not matching:
         if profile.major_strength == PROFILE.strengths.REQUIRED:
             unknowns.append(
-                "No compatible subject/degree/credential record in snapshot"
+                "No compatible subject/degree/credential record in available data"
             )
         else:
-            preferences.append("Preferred subject not confirmed in snapshot")
+            preferences.append("Preferred subject not confirmed in available data")
     return InstitutionComparison(
         institution=college,
         cost=cost,
@@ -342,7 +342,7 @@ def read_program_evidence(
         "academic_limitation": (
             "Reported completions, mainly 2024–25, do not verify current offerings. "
             "Rank bands, editions, campus, publisher, category and scope must stay "
-            "attached; hyperlinks are snapshot leads, not inspected live pages. "
+            "attached; hyperlinks identify reference sources, not inspected live pages. "
             "GPA policy is not a numeric minimum. Senior labels are not departures."
         ),
         "header_definitions": dataset.metadata,

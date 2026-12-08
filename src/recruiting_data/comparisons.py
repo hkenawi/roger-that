@@ -29,7 +29,7 @@ class ComparisonVocabulary:
 
     statuses: type[EligibilityStatus] = EligibilityStatus
     limitation: str = (
-        "Workbook test snapshot: costs 2024–25; team benchmarks September 2026. "
+        "Available program data: costs 2024–25; team benchmarks September 2026. "
         "Ratings may be generated or perturbed. No future lineup, scholarship, "
         "admission, departure, or doubles partnership is established."
     )
