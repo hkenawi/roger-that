@@ -19,7 +19,6 @@ from src.memory.models import (
     ChatMessage,
     PlayerProfile,
     ToolCallRecord,
-    IntroductionDraft,
 )
 
 
@@ -50,13 +49,6 @@ class ShortlistUpdate(BaseModel):
     notes: str = Field(default="", max_length=4000)
 
 
-class DraftUpdate(BaseModel):
-    """Accept explicit user edits without claiming another model review."""
-
-    subject: str = Field(max_length=500)
-    body: str = Field(max_length=20000)
-
-
 class SavedProgramView(BaseModel):
     """Add human-readable labels to a saved stable program identity."""
 
@@ -72,7 +64,6 @@ class SessionView(BaseModel):
     id: str
     profile: PlayerProfile
     shortlist: list[SavedProgramView]
-    draft: IntroductionDraft | None
     messages: list[ChatMessage]
     activity: list[ToolCallRecord]
     programs: list[ProgramComparison]

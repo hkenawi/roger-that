@@ -1,32 +1,36 @@
-"""Exercise the public HTTP workflow with real internal data and session state.
+"""Exercise the recruiting-only HTTP workflow with actual internal components.
 
-Only external provider responses are scripted. The test crosses the SDK tool,
-critic, routes, and state boundaries, including restart and invalid-edit paths."""
+Only provider responses are controlled. Profile validation, evidence retrieval,
+review, shortlisting, and refresh state cross the full application boundary."""
 
 from httpx import Response
 from pydantic import JsonValue
 from fastapi.testclient import TestClient
 from openai.types.responses import ResponseFunctionToolCall
 
-from src.config import load_settings
 from test.model_stub import ScriptedModel
 from src.api.app import create_application
-from src.config import ApplicationSettings
 from src.agents.runner import RecruitingTurnRunner
-from src.recruiting_data.models import ProgramRecord
 from src.agents.critic.agent import create_critic_agent
-from src.recruiting_data.models import RecruitingDataset
+from src.config import (
+    load_settings,
+    ApplicationSettings,
+)
 from src.agents.models import (
     CriticVerdict,
     AgentCandidate,
 )
 from src.agents.generator.agent import create_generator_agent
+from src.recruiting_data.models import (
+    ProgramRecord,
+    RecruitingDataset,
+)
 
 
-def test_http_profile_chat_shortlist_draft_and_restore(
+def test_http_profile_comparison_shortlist_and_restore(
     dataset: RecruitingDataset,
 ) -> None:
-    """Publish a reviewed draft and restore its edited version by session ID."""
+    """Restore saved analysis and notes without an introduction feature."""
     settings: ApplicationSettings = load_settings()
     program: ProgramRecord = next(
         item
@@ -34,39 +38,27 @@ def test_http_profile_chat_shortlist_draft_and_restore(
         if item.college == "Baylor University" and item.team == "Men"
     )
     candidate: AgentCandidate = AgentCandidate(
-        kind="introduction",
-        message="Your introduction is ready to review and copy.",
+        kind="comparison",
+        message="Baylor's evidence is ready to compare.",
         program_ids=[program.id],
-        introduction={
-            "program_id": program.id,
-            "subject": "Jordan — prospective recruit",
-            "body": "Coach, I am Jordan — I am interested in Baylor - and Computer Science.",
-        },
-    )
-    provider_output: str = (
-        candidate.model_dump_json()
-        .replace(
-            "Jordan, prospective recruit",
-            "Jordan — prospective recruit",
-        )
-        .replace(
-            "Coach, I am Jordan, I am interested in Baylor, and Computer Science.",
-            "Coach, I am Jordan — I am interested in Baylor - and Computer Science.",
-        )
-    )
-    model: ScriptedModel = ScriptedModel(
-        [
-            ResponseFunctionToolCall(
-                type="function_call",
-                name="read_program_evidence",
-                call_id="evidence-1",
-                arguments='{"program_id":"' + program.id + '","subject_query":""}',
-            ),
-            provider_output,
-        ]
     )
     runner: RecruitingTurnRunner = RecruitingTurnRunner(
-        create_generator_agent(settings, model),
+        create_generator_agent(
+            settings,
+            ScriptedModel(
+                [
+                    ResponseFunctionToolCall(
+                        type="function_call",
+                        name="read_program_evidence",
+                        call_id="evidence-1",
+                        arguments='{"program_id":"'
+                        + program.id
+                        + '","subject_query":""}',
+                    ),
+                    candidate.model_dump_json(),
+                ]
+            ),
+        ),
         create_critic_agent(
             settings,
             ScriptedModel(
@@ -105,42 +97,25 @@ def test_http_profile_chat_shortlist_draft_and_restore(
             == 422
         )
         response: Response = client.post(
-            base + "/chat", json={"query": "Prepare my introduction"}
+            base + "/chat", json={"query": "Compare Baylor's program"}
         )
         assert response.status_code == 200
         assert response.json()["outcome"]["review_status"] == "passed"
-        assert response.json()["session"]["draft"]["program_id"] == program.id
+        assert "draft" not in response.json()["session"]
         assert (
-            response.json()["session"]["draft"]["subject"]
-            == "Jordan, prospective recruit"
-        )
-        assert (
-            response.json()["session"]["draft"]["body"]
-            == "Coach, I am Jordan, I am interested in Baylor, and Computer Science."
+            client.patch(
+                base + "/draft", json={"subject": "test", "body": "test"}
+            ).status_code
+            == 404
         )
         assert (
             client.put(
-                base + "/shortlist/" + program.id, json={"notes": "CS"}
-            ).status_code
-            == 200
-        )
-        assert (
-            client.patch(
-                base + "/draft",
-                json={
-                    "subject": "Edited subject",
-                    "body": "My edited introduction — with experience - and a video: https://example.com/my-video",
-                },
+                base + "/shortlist/" + program.id, json={"notes": "Ask about CS"}
             ).status_code
             == 200
         )
         restored: dict[str, JsonValue] = client.get(base).json()
-        assert restored["draft"]["subject"] == "Edited subject"
-        assert (
-            restored["draft"]["body"]
-            == "My edited introduction, with experience, and a video: https://example.com/my-video"
-        )
-        assert restored["draft"]["user_edited"]
+        assert restored["shortlist"][0]["notes"] == "Ask about CS"
         assert len(restored["messages"]) == 3
         assert "now I know your preferences" in restored["messages"][0]["content"]
         assert len(restored["shortlist"]) == 1

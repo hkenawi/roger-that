@@ -4,8 +4,6 @@ Unknown fields stay explicit. Temporary comparisons copy these records, and
 historical assessments retain the exact profile used rather than changing when
 the player edits their current preferences."""
 
-import re
-
 from enum import StrEnum
 from dataclasses import dataclass
 from pydantic import (
@@ -67,7 +65,6 @@ class PlayerProfile(BaseModel):
     doubles_goal: str | None = None
     singles_rating: float | None = Field(default=None, ge=0, le=16.5)
     doubles_rating: float | None = Field(default=None, ge=0, le=16.5)
-    tennis_background: str | None = None
     degree_level: DegreeLevel | None = None
     credential: str | None = None
     major: str | None = None
@@ -79,7 +76,6 @@ class PlayerProfile(BaseModel):
     location_strength: CriterionStrength = PROFILE.strengths.REQUIRED
     location_confirmed: bool = False
     divisions: list[str] = Field(default_factory=list)
-    video_links: list[str] = Field(default_factory=list)
 
     @field_validator("residency_state")
     @classmethod
@@ -119,28 +115,6 @@ class ShortlistEntry(BaseModel):
 
     program_id: str
     notes: str = ""
-
-
-class IntroductionDraft(BaseModel):
-    """Hold one accepted school-specific introduction ready for user editing."""
-
-    program_id: str
-    subject: str
-    body: str
-    user_edited: bool = False
-
-    @field_validator("subject", "body")
-    @classmethod
-    def normalize_introduction_punctuation(cls, value: str) -> str:
-        """Use commas instead of dash punctuation while preserving contact links."""
-        parts: list[str] = re.split(
-            r"(https?://[^\s]+|[^\s@]+@[^\s@]+\.[^\s@]+)",
-            value,
-        )
-        for index in range(0, len(parts), 2):
-            text: str = re.sub(r"(?<=\w)-(?=\w)", " ", parts[index])
-            parts[index] = re.sub(r"[ \t]*[—–-][ \t]*", ", ", text)
-        return "".join(parts)
 
 
 class ToolCallRecord(BaseModel):

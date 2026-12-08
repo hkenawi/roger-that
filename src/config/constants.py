@@ -34,7 +34,6 @@ class AnswerKind(StrEnum):
     ANSWER = "answer"
     RECOMMENDATION = "recommendation"
     COMPARISON = "comparison"
-    INTRODUCTION = "introduction"
 
 
 class SerializationMode(StrEnum):
@@ -56,7 +55,6 @@ class SharedField(StrEnum):
     PROFILE = "profile"
     PROGRAM_ID = "program_id"
     SCHOOL_QUERY = "school_query"
-    USER_EDITED = "user_edited"
 
 
 class UnknownAnswer(StrEnum):

@@ -1,8 +1,8 @@
 # Roger Recruiting
 
-Roger helps tennis players compare college programs and prepare a first coach
-introduction. This language distinguishes the player's goals, school facts,
-demonstration tennis evidence, and preparation of an introduction.
+Roger helps tennis players compare college programs and maintain a shortlist.
+This language distinguishes the player's goals, school facts, demonstration
+tennis evidence, and athletic opportunity assessments.
 
 ## Language
 
@@ -222,54 +222,3 @@ _Avoid_: Confirmed departure, confirmed recruiting vacancy.
 A conclusion drawn from identified inputs, rather than an independently observed
 fact.
 _Avoid_: Source fact.
-
-### Introductions and delivery
-
-**Introduction**:
-A school-specific first message presenting the recruit to the intended program.
-_Avoid_: Campaign, ongoing correspondence.
-
-**Introduction draft**:
-An introduction prepared for the recruit's review that has not been authorized
-for delivery in its current form.
-_Avoid_: Approved introduction, sent message.
-
-**Reviewed introduction**:
-An introduction the recruit has inspected and corrected for their intended
-program; review alone does not establish delivery.
-_Avoid_: Sent introduction, delivery confirmation.
-
-**Introduction version**:
-A particular form of an introduction and its delivery information presented for
-review, distinct from later edits to that introduction.
-_Avoid_: Approval of all future revisions.
-
-**Copied introduction**:
-An introduction whose text the recruit has copied for use outside Roger;
-copying does not establish delivery.
-_Avoid_: Sent message, delivered introduction.
-
-**Recruiting video link**:
-A URL supplied by the recruit to hosted video they choose to share in an
-introduction.
-_Avoid_: Uploaded video, verified video assessment.
-
-**Intended recipient**:
-The real coach or program for whom an introduction is prepared.
-_Avoid_: Actual delivery destination (during the demonstration).
-
-### Future delivery terminology
-
-**Controlled inbox**:
-The actual test destination authorized to receive demonstration email.
-_Avoid_: Coach inbox (unless it is separately and explicitly the test destination).
-
-**Approved introduction**:
-The exact message and delivery information the recruit has reviewed and
-authorized.
-_Avoid_: Draft, general permission to send future revisions.
-
-**Delivery outcome**:
-The observed result of an attempt to send an approved introduction, including
-failure or uncertainty where the evidence does not establish success.
-_Avoid_: Coach engagement, read receipt (without separate evidence).

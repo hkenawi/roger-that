@@ -1,5 +1,5 @@
 ---
-status: superseded by ADR-0020
+status: superseded by ADR-0029
 ---
 
 # Review and approve one versioned introduction at a time

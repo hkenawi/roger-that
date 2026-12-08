@@ -3,10 +3,10 @@
 "use strict";
 const SESSION_KEY = "roger.session";
 const $ = (selector) => document.querySelector(selector);
-const state = { session: null, busy: false, pendingMessage: null, draftGuidance: null };
+const state = { session: null, busy: false, pendingMessage: null };
 const money = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
 const numericFields = new Set(["annual_budget", "singles_rating", "doubles_rating"]);
-const arrayFields = new Set(["states", "divisions", "video_links"]);
+const arrayFields = new Set(["states", "divisions"]);
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -53,7 +53,6 @@ function renderMessages() {
     role: "assistant", content: "Hi, I'm Roger. If you haven't set your profile yet, take a moment to do that and click Save profile before we continue. Then ask me a specific question about your recruiting goals or a school.",
   }];
   const displayed = [...messages];
-  if (state.draftGuidance !== null) displayed.push({role: "assistant", content: state.draftGuidance});
   if (state.pendingMessage !== null) displayed.push({role: "user", content: state.pendingMessage});
   if (state.busy && state.pendingMessage !== null) displayed.push({role: "assistant", content: "Roger is working…"});
   displayed.forEach(message => {
@@ -82,7 +81,7 @@ function renderProfile() {
     const field = form.elements.namedItem(key);
     if (!field) return;
     if (field.type === "checkbox") field.checked = Boolean(value);
-    else if (Array.isArray(value)) field.value = value.join(key === "video_links" ? "\n" : ", ");
+    else if (Array.isArray(value)) field.value = value.join(", ");
     else field.value = value === null ? "" : value;
   });
   $("#reanalysis").hidden = !state.session.analysis_stale;
@@ -160,24 +159,14 @@ function renderShortlist() {
     const buttons = element("div", "button-row");
     const save = element("button", "quiet", "Save notes");
     save.addEventListener("click", () => mutate(`/shortlist/${entry.program_id}`, "PUT", {notes: notes.value}));
-    const draft = element("button", "quiet", "Prepare introduction ↗");
-    draft.addEventListener("click", () => sendMessage(`Prepare an introduction for ${entry.college}'s ${entry.team} program. Use my saved facts and omit anything I haven't provided.`));
     const remove = element("button", "quiet", "Remove");
     remove.addEventListener("click", () => mutate(`/shortlist/${entry.program_id}`, "DELETE"));
-    buttons.append(save, draft, remove);
+    buttons.append(save, remove);
     card.append(buttons);
     container.append(card);
   });
 }
-function renderDraft() {
-  const draft = state.session.draft;
-  $("#draft-form").hidden = !draft;
-  $("#no-draft").hidden = Boolean(draft);
-  $("#draft-status").textContent = draft ? (draft.user_edited ? "DRAFT READY · EDITED" : "DRAFT READY") : "NO DRAFT";
-  $("#draft-subject").value = draft ? draft.subject : "";
-  $("#draft-body").value = draft ? draft.body : "";
-}
-function render() {renderMessages(); renderProfile(); renderPrograms(); renderShortlist(); renderDraft();}
+function render() {renderMessages(); renderProfile(); renderPrograms(); renderShortlist();}
 async function handleFailure(error) {
   if (error.status === 404 && error.message.includes("Session not found")) {
     state.session = await request("/api/sessions", "POST");
@@ -191,7 +180,6 @@ async function mutate(suffix, method, body, successMessage = "Saved.") {
   setBusy(true);
   try {
     state.session = await request(basePath() + suffix, method, body);
-    if (suffix === "/profile") state.draftGuidance = null;
     render();
     notice(state.session.analysis_stale ? "Profile saved. Would you like an updated analysis?" : successMessage);
     return true;
@@ -200,7 +188,6 @@ async function mutate(suffix, method, body, successMessage = "Saved.") {
 }
 async function sendMessage(query) {
   if (state.busy || !query.trim()) return;
-  state.draftGuidance = null;
   state.pendingMessage = query;
   $("#query").value = "";
   setBusy(true);
@@ -233,51 +220,17 @@ $("#profile-form").addEventListener("submit", event => {
     let value;
     if (field.type === "checkbox") value = field.checked;
     else if (numericFields.has(field.name)) value = field.value.trim() === "" ? null : Number(field.value);
-    else if (arrayFields.has(field.name)) value = field.value.split(field.name === "video_links" ? /\n/ : /,/).map(item => item.trim()).filter(Boolean);
+    else if (arrayFields.has(field.name)) value = field.value.split(/,/).map(item => item.trim()).filter(Boolean);
     else value = field.value.trim() || null;
     if (["states", "residency_state"].includes(field.name) && value) value = Array.isArray(value) ? value.map(item => item.toUpperCase()) : value.toUpperCase();
     if (JSON.stringify(value) !== JSON.stringify(state.session.profile[field.name])) changes[field.name] = value;
   });
   mutate("/profile", "PATCH", {changes}, "Profile saved.");
 });
-$("#draft-introduction").addEventListener("click", () => {
-  if (state.busy) return;
-  const hasProfile = Array.from($("#profile-form").elements).some(field => {
-    if (!field.name || field.name.endsWith("_strength")) return false;
-    const value = state.session.profile[field.name];
-    return Array.isArray(value) ? value.length > 0 : value !== null && value !== undefined && value !== false && value !== "";
-  });
-  if (!hasProfile) {
-    state.draftGuidance = "Create your profile and click Save profile first for the best introduction. Then click Draft coach introduction again, and I'll help you choose a school and prepare it.";
-    renderMessages();
-    $(".conversation").scrollIntoView({behavior: "smooth", block: "start"});
-    return;
-  }
-  sendMessage("Help me draft a coach introduction. First ask which school and program I want, then clarify any missing player facts needed for a useful introduction.");
-  $(".conversation").scrollIntoView({behavior: "smooth", block: "start"});
-});
-$("#draft-form").addEventListener("submit", event => {
-  event.preventDefault();
-  mutate("/draft", "PATCH", {subject: $("#draft-subject").value, body: $("#draft-body").value}, "Introduction edits saved.");
-});
-$("#copy-draft").addEventListener("click", async () => {
-  const subject = $("#draft-subject").value;
-  const body = $("#draft-body").value;
-  if (!await mutate("/draft", "PATCH", {subject, body}, "Introduction saved.")) return;
-  try {
-    const savedDraft = state.session.draft;
-    await navigator.clipboard.writeText(`Subject: ${savedDraft.subject}\n\n${savedDraft.body}`);
-    $("#draft-status").textContent = "COPIED";
-    notice("Introduction copied. Paste it into your email when you're ready.");
-  } catch (_) {
-    $("#draft-body").focus(); $("#draft-body").select();
-    notice("Clipboard access is unavailable. Select and copy the subject and introduction manually.");
-  }
-});
 $("#new-session").addEventListener("click", async () => {
   if (state.busy || !confirm("Start a fresh session? Your current tab will switch to an empty profile and conversation.")) return;
   setBusy(true);
-  try {state.draftGuidance = null; state.pendingMessage = null; state.session = await request("/api/sessions", "POST"); storeSessionId(state.session.id); render(); notice("New session ready.");}
+  try {state.pendingMessage = null; state.session = await request("/api/sessions", "POST"); storeSessionId(state.session.id); render(); notice("New session ready.");}
   catch (error) {notice(error.message, true);} finally {setBusy(false);}
 });
 async function initialize() {

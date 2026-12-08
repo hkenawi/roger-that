@@ -21,7 +21,6 @@ from src.memory.models import (
     PlayerProfile,
     ShortlistEntry,
     ToolCallRecord,
-    IntroductionDraft,
     AssessmentSnapshot,
 )
 
@@ -40,7 +39,6 @@ class PlayerSession:
     id: str
     profile: PlayerProfile = field(default_factory=PlayerProfile)
     shortlist: dict[str, ShortlistEntry] = field(default_factory=dict)
-    draft: IntroductionDraft | None = None
     messages: list[ChatMessage] = field(default_factory=list)
     history: list["TResponseInputItem"] = field(default_factory=list)
     activity: list[ToolCallRecord] = field(default_factory=list)
@@ -110,21 +108,3 @@ class SessionStore:
     def remove_shortlist_entry(self, session_id: str, program_id: str) -> None:
         """Remove an existing selection; repeated removal is harmless."""
         self.read_session(session_id).shortlist.pop(program_id, None)
-
-    def edit_introduction(
-        self,
-        session_id: str,
-        subject: str,
-        body: str,
-    ) -> IntroductionDraft:
-        """Apply explicit user edits to the current accepted introduction."""
-        session: PlayerSession = self.read_session(session_id)
-        if session.draft is None:
-            raise ValueError("No introduction has been prepared yet")
-        session.draft = IntroductionDraft(
-            program_id=session.draft.program_id,
-            subject=subject,
-            body=body,
-            user_edited=True,
-        )
-        return session.draft

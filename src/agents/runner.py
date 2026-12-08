@@ -1,7 +1,7 @@
 """Run one complete generator–critic turn under a single shared deadline.
 
 The SDK handles each agent loop; plain Python controls holistic revisions. Only
-accepted substantive answers/drafts are published. Explicit profile/shortlist
+accepted substantive answers are published. Explicit profile/shortlist
 tool mutations persist even if review fails, while operation ownership always
 releases. Full SDK history is retained separately from visible chat messages."""
 
@@ -74,15 +74,6 @@ class RecruitingTurnRunner:
             return (
                 "Use only program IDs actually retrieved through the tools this turn."
             )
-        if candidate.introduction is not None:
-            program_id: str = candidate.introduction.program_id
-            evidence_ids: set[str] = {
-                str(call.arguments.get(RUNTIME.fields.PROGRAM_ID))
-                for call in context.tool_calls
-                if call.name == TOOLS.names.READ_EVIDENCE and call.succeeded
-            }
-            if program_id not in identifiers or program_id not in evidence_ids:
-                return "Retrieve this introduction's actual program evidence and include its ID."
         if candidate.kind == RUNTIME.answers.RECOMMENDATION:
             eligible: set[str] = set()
             page: int = 0
@@ -123,7 +114,7 @@ class RecruitingTurnRunner:
         session_id: str,
         query: str,
     ) -> TurnOutcome:
-        """Publish one reviewed answer or explicit failure without leaking drafts."""
+        """Publish one reviewed answer or explicit failure without leaking rejected candidates."""
         with store.own_operation(session_id) as session:
             context: RecruitingContext = RecruitingContext(dataset, store, session_id)
             session.messages.append(ChatMessage(role=RUNTIME.roles.USER, content=query))
@@ -191,7 +182,6 @@ class RecruitingTurnRunner:
             if feedback is None and (
                 candidate.kind == RUNTIME.answers.INTERVIEW
                 and not candidate.program_ids
-                and candidate.introduction is None
             ):
                 outcome.message = candidate.message
                 outcome.candidate = candidate
@@ -250,10 +240,6 @@ class RecruitingTurnRunner:
                             evidence=list(context.tool_calls),
                         )
                     )
-                    if candidate.introduction is not None:
-                        session.draft = candidate.introduction.model_copy(
-                            update={RUNTIME.fields.USER_EDITED: False},
-                        )
                     if candidate.kind in (
                         RUNTIME.answers.RECOMMENDATION,
                         RUNTIME.answers.COMPARISON,

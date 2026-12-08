@@ -60,7 +60,7 @@ async def test_holistic_review_pass_correction_and_three_feedback_ceiling(
 async def test_deadline_and_missing_reviewer_never_publish_unreviewed_answer(
     dataset: RecruitingDataset,
 ) -> None:
-    """Timeout and unavailable critic leave no draft and release session ownership."""
+    """Timeout and unavailable critic publish no assessment and release ownership."""
     settings: ApplicationSettings = load_settings()
     candidate: AgentCandidate = AgentCandidate(
         kind="answer", message="Unreviewed school explanation"
@@ -87,7 +87,6 @@ async def test_deadline_and_missing_reviewer_never_publish_unreviewed_answer(
         assert result.review_status == ("timed_out" if slow else "unavailable")
         assert result.candidate is None
         assert not session.assessments
-        assert session.draft is None
         assert not session.busy
 
 
@@ -135,7 +134,6 @@ async def test_no_matches_is_an_accepted_honest_result(
             "arrival_season": "2027",
             "singles_goal": "undecided",
             "doubles_goal": "undecided",
-            "tennis_background": "unknown",
             "degree_level": "Undergraduate",
             "major": "Computer Science",
             "annual_budget": 0,

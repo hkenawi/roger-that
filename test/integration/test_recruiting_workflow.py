@@ -114,7 +114,6 @@ def test_profile_normalizes_state_codes_and_keeps_degree_scope(
             "arrival_season": "2027",
             "singles_goal": "undecided",
             "doubles_goal": "undecided",
-            "tennis_background": "unknown",
             "degree_level": "Graduate",
             "credential": "Master's degree",
             "major": "Computer Science",

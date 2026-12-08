@@ -21,7 +21,6 @@ from src.recruiting_data.lookups import ProgramComparison
 from src.recruiting_data.lookups import compare_recruit_with_program
 from src.api.models import (
     ChatRequest,
-    DraftUpdate,
     SessionView,
     ChatResponse,
     ProfileUpdate,
@@ -66,7 +65,6 @@ def _create_session_view(
     return SessionView(
         id=session.id,
         profile=session.profile,
-        draft=session.draft,
         messages=session.messages,
         activity=session.activity,
         programs=programs,
@@ -179,17 +177,4 @@ async def remove_shortlist_entry(
     resources: ApplicationResources = _read_resources(request)
     with resources.store.own_operation(session_id) as session:
         resources.store.remove_shortlist_entry(session_id, program_id)
-    return _create_session_view(resources, session)
-
-
-@ROUTER.patch("/{session_id}/draft", response_model=SessionView)
-async def edit_introduction(
-    session_id: str,
-    body: DraftUpdate,
-    request: Request,
-) -> SessionView:
-    """Save an explicit user edit; copying remains a browser-only action."""
-    resources: ApplicationResources = _read_resources(request)
-    with resources.store.own_operation(session_id) as session:
-        resources.store.edit_introduction(session_id, body.subject, body.body)
     return _create_session_view(resources, session)

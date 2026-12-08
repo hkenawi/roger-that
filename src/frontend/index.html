@@ -18,7 +18,7 @@
     <section class="intro">
       <p class="eyebrow">COLLEGE TENNIS, WITH A PLAN</p>
       <h1>Find a program.<br><em>Make your next move.</em></h1>
-      <p>Talk through your goals. Explore your options. Put an introduction together.</p>
+      <p>Talk through your goals. Explore your options. Compare your fit.</p>
       <p class="snapshot"><span class="status-dot"></span> Workbook test snapshot · Fees 2024–25 · Ratings may be generated · No live verification</p>
     </section>
     <div id="notice" role="status" aria-live="polite" hidden></div>
@@ -29,7 +29,6 @@
         <div id="suggestions" class="suggestions">
           <button data-query="Help me find college tennis programs that fit my goals.">Find my fit ↗</button>
           <button data-query="What does the workbook say about Baylor University's men's tennis program?">Explore a school ↗</button>
-          <button id="draft-introduction" type="button">Draft coach introduction</button>
         </div>
         <form id="chat-form">
           <label class="sr-only" for="query">Message Roger</label>
@@ -58,7 +57,6 @@
           <label>Location preference<select name="location_strength"><option value="required">Required</option><option value="preferred">Preferred</option></select></label>
           <label class="checkbox"><input name="location_confirmed" type="checkbox"> Location answered (blank means any state)</label>
           <label>Required divisions<input name="divisions" placeholder="e.g. NCAA DI, NCAA DII; blank = any"></label>
-          <label>Pasted video links<textarea name="video_links" rows="2" placeholder="One https:// link per line"></textarea></label>
           <button class="secondary" type="submit">Save profile</button>
         </form>
         <div id="reanalysis" hidden><p>Your profile changed. Update the analysis?</p><button id="reanalyze" class="secondary">Update analysis ↗</button></div>
@@ -70,7 +68,6 @@
     </section>
     <div class="lower-grid">
       <section class="panel" aria-labelledby="shortlist-title"><div class="panel-heading"><h2 id="shortlist-title">Your shortlist</h2><span id="shortlist-count" class="pill">0 SAVED</span></div><div id="shortlist"></div></section>
-      <section class="panel" aria-labelledby="draft-title"><div class="panel-heading"><h2 id="draft-title">Coach introduction</h2><span id="draft-status" class="pill">NO DRAFT</span></div><p class="muted">One program at a time. Edit it here, then copy it into your own email.</p><div id="no-draft" class="empty">Ask Roger to prepare an introduction for a school.</div><form id="draft-form" hidden><label>Subject<input id="draft-subject" maxlength="500"></label><label>Introduction<textarea id="draft-body" rows="10" maxlength="20000"></textarea></label><div class="button-row"><button class="secondary" type="submit">Save edits</button><button id="copy-draft" class="primary" type="button">Copy introduction</button></div></form></section>
     </div>
   </main>
   <footer><span class="wordmark">roger.</span><span>A little clarity for your next chapter.</span><span>Class project · Session memory only</span></footer>

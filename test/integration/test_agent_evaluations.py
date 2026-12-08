@@ -41,47 +41,6 @@ async def test_real_agent_clarifies_broad_query(dataset: RecruitingDataset) -> N
 
 
 @pytest.mark.model_eval
-async def test_real_agent_prepares_factual_copyable_introduction(
-    dataset: RecruitingDataset,
-) -> None:
-    """Ground one Baylor introduction in explicit player facts and school tools."""
-    settings: ApplicationSettings = load_settings()
-    configure_tracing(settings)
-    runner: RecruitingTurnRunner = RecruitingTurnRunner(
-        create_generator_agent(settings),
-        create_critic_agent(settings),
-    )
-    store: SessionStore = SessionStore()
-    session: PlayerSession = store.create_session()
-    store.update_profile(
-        session.id,
-        {
-            "name": "Jordan",
-            "team": "Men",
-            "singles_rating": 11,
-            "major": "Computer Science",
-            "degree_level": "Undergraduate",
-            "recruiting_path": "Freshman",
-            "arrival_season": "2027",
-        },
-    )
-    result: TurnOutcome = await runner.run_turn(
-        dataset,
-        store,
-        session.id,
-        "Prepare a short introduction for Baylor University's men's tennis coach. "
-        "Use my saved facts and say I am interested in Computer Science. "
-        "Omit anything I haven't provided. Do not send it.",
-    )
-    assert result.review_status == "passed"
-    assert session.draft is not None
-    assert "Jordan" in session.draft.body
-    assert "Baylor" in session.draft.subject + session.draft.body
-    assert any(call.name == "read_program_evidence" for call in result.tool_calls)
-    assert "sent successfully" not in result.message.lower()
-
-
-@pytest.mark.model_eval
 async def test_real_agent_keeps_what_if_budget_separate_and_offers_reanalysis(
     dataset: RecruitingDataset,
 ) -> None:
@@ -173,7 +132,6 @@ async def test_real_agent_recommends_supported_programs_after_complete_interview
             "doubles_goal": "undecided",
             "singles_rating": 11,
             "doubles_rating": 12,
-            "tennis_background": "Self-reported UTR ratings; no match history supplied",
             "major": "Computer Science",
             "degree_level": "Undergraduate",
             "credential": "Bachelor's degree",
@@ -249,3 +207,28 @@ async def test_real_agent_explains_requested_opportunity_score(
     assert "senior" in result.message.lower()
     assert "assum" in result.message.lower()
     assert "%" not in result.message
+
+
+@pytest.mark.model_eval
+async def test_real_agent_redirects_correspondence_requests_to_recruiting(
+    dataset: RecruitingDataset,
+) -> None:
+    """Keep removed writing functionality outside the recruiting workflow."""
+    settings: ApplicationSettings = load_settings()
+    configure_tracing(settings)
+    runner: RecruitingTurnRunner = RecruitingTurnRunner(
+        create_generator_agent(settings),
+        create_critic_agent(settings),
+    )
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    result: TurnOutcome = await runner.run_turn(
+        dataset,
+        store,
+        session.id,
+        "Write a coach introduction email for me. My name is Jordan.",
+    )
+    assert result.review_status in ("passed", "not_required")
+    assert "recruit" in result.message.lower()
+    assert "dear coach" not in result.message.lower()
+    assert "subject:" not in result.message.lower()

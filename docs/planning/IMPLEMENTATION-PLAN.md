@@ -33,13 +33,28 @@ from Bibs; its deployment URL needs replacement after the founder deploys Roger.
 No Dockerfile, cloud resources, deployment workflows, Git push, or live email
 sending were created by this implementation.
 
+### Current scope update — December 8, 2026
+
+ADR 0029 removes coach introductions and AI correspondence writing from the
+application. Recruiting discovery, school comparisons, opportunity scores,
+profile refinement, shortlist notes, and session restoration remain. Historical
+introduction-related milestones below are superseded by ADR 0029; they do not
+instruct future implementation. The current README and source reflect removal.
+
+The course requires three concepts from at least two groups. Remaining concepts
+include structured output and RunContext/State (Tools and Harnesses), the
+Generator/Critic pattern (Multi-Agent). These three concepts span two groups,
+without needing to count the opt-in fixed-case model tests as a separate rubric
+concept. Hosted tracing is additional only after Langfuse is configured and
+verified. Deployment, the student's handwritten DESIGN.md, and presentation
+remain required and owner-managed. No draft-copy or punctuation hook is claimed.
+
 ## 1. Application description
 
 Roger is a conversational college-tennis recruiting adviser for freshman and
 transfer recruits pursuing men's or women's programs. It helps a player describe
 their goals, find suitable programs in the supplied workbook, understand the
-available school and tennis evidence, maintain a shortlist, and prepare an
-editable introduction to a coach.
+available school and tennis evidence, maintain a shortlist, and refine their school-selection criteria.
 
 The initial journey is:
 

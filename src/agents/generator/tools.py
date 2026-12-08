@@ -125,16 +125,13 @@ def _read_state(context: RecruitingContext) -> dict[str, JsonValue]:
             entry.model_dump(mode=RUNTIME.serialization.JSON.value)
             for entry in session.shortlist.values()
         ],
-        "draft": None
-        if session.draft is None
-        else session.draft.model_dump(mode=RUNTIME.serialization.JSON.value),
         "offer_updated_analysis": session.analysis_stale,
     }
 
 
 @function_tool
 def read_player_state(wrapper: RunContextWrapper[RecruitingContext]) -> str:
-    """Read the confirmed profile, shortlist, current draft and reanalysis flag."""
+    """Read the confirmed profile, shortlist and reanalysis flag."""
     return _record_operation(
         wrapper.context,
         TOOLS.names.READ_STATE,

@@ -1,7 +1,7 @@
 """Verify the entire application through real browser controls and HTTP routes.
 
 Only the external model is scripted. Chromium drives the real SDK tools, data,
-review workflow, Uvicorn server, frontend state, clipboard, and refresh restore."""
+review workflow, Uvicorn server, frontend state, and refresh restore."""
 
 import json
 import time
@@ -95,21 +95,6 @@ def journey_url(dataset: RecruitingDataset) -> Iterator[str]:
                 message="At $50,000, Baylor is excluded. This is temporary.",
                 program_ids=[program.id],
             ).model_dump_json(),
-            create_call(
-                "read_program_evidence",
-                {"program_id": program.id, "subject_query": "Computer Science"},
-                "evidence-1",
-            ),
-            AgentCandidate(
-                kind="introduction",
-                message="Your introduction is ready.",
-                program_ids=[program.id],
-                introduction={
-                    "program_id": program.id,
-                    "subject": "Jordan — prospective recruit",
-                    "body": "Coach, I am Jordan and interested in Baylor.",
-                },
-            ).model_dump_json(),
         ]
     )
     runner: RecruitingTurnRunner = RecruitingTurnRunner(
@@ -122,7 +107,7 @@ def journey_url(dataset: RecruitingDataset) -> Iterator[str]:
                         sufficient=True, feedback="Sufficient"
                     ).model_dump_json(),
                 ]
-                * 3
+                * 2
             ),
         ),
     )
@@ -148,11 +133,16 @@ def journey_url(dataset: RecruitingDataset) -> Iterator[str]:
 
 @pytest.mark.browser
 def test_player_journey(page: Page, journey_url: str) -> None:
-    """Discover, compare, shortlist, edit/copy a draft, and restore on refresh."""
+    """Discover, compare, shortlist, save notes, and restore on refresh."""
     page.set_viewport_size({"width": 1440, "height": 1100})
     page.goto(journey_url)
     page.wait_for_function("!document.querySelector('#send').disabled")
     page.get_by_text("set your profile", exact=False).wait_for()
+    assert page.locator("#draft-introduction, #draft-form").count() == 0
+    assert (
+        page.get_by_role("button", name="Draft coach introduction", exact=True).count()
+        == 0
+    )
     page.locator("#query").fill("Help me find schools")
     pending: list[Route] = []
     page.route("**/chat", lambda route: pending.append(route))
@@ -235,26 +225,14 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     page.locator("#programs").get_by_text(
         "Budget check: excluded", exact=False
     ).wait_for()
-    page.get_by_role("button", name="Prepare introduction ↗").click()
-    page.locator("#draft-body").wait_for(state="visible")
-    page.locator("#draft-body").fill("My edited introduction — for Baylor.")
-    page.get_by_role("button", name="Save edits", exact=True).click()
-    page.get_by_text("Introduction edits saved.", exact=True).wait_for()
-    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
-    page.locator("#draft-body").fill("My edited introduction - for Baylor.")
-    page.get_by_role("button", name="Copy introduction", exact=True).click()
-    page.get_by_text("COPIED", exact=True).wait_for()
-    assert "My edited introduction, for Baylor." in page.evaluate(
-        "navigator.clipboard.readText()"
-    )
     page.reload()
     page.wait_for_function("!document.querySelector('#send').disabled")
     assert (
-        page.locator("#draft-body").input_value()
-        == "My edited introduction, for Baylor."
+        page.locator("#shortlist textarea").input_value()
+        == "Ask about Computer Science"
     )
     assert form.locator('[name="name"]').input_value() == "Jordan"
-    assert page.locator("#messages .tool-call").count() == 5
+    assert page.locator("#messages .tool-call").count() == 4
     page.locator("#messages .tool-call summary").first.click()
     page.locator("#messages .tool-call pre").first.wait_for()
     page.set_viewport_size({"width": 390, "height": 844})
@@ -288,27 +266,3 @@ def test_failed_send_preserves_input_and_retry_does_not_duplicate_message(
     page.locator("#query").press("Enter")
     page.get_by_text("What are your singles and doubles goals?", exact=False).wait_for()
     assert page.locator("#messages .user").count() == 1
-
-
-@pytest.mark.browser
-def test_draft_button_guides_profile_setup_before_starting_chat(
-    page: Page,
-    journey_url: str,
-) -> None:
-    """Offer profile setup immediately, then route drafting through normal chat."""
-    page.goto(journey_url)
-    page.wait_for_function("!document.querySelector('#send').disabled")
-    assert page.locator(".conversation #suggestions #draft-introduction").count() == 1
-    page.get_by_role("button", name="Draft coach introduction", exact=True).click()
-    page.locator("#messages").get_by_text("Create your profile", exact=False).wait_for()
-    assert page.locator("#messages .user").count() == 0
-    page.locator('#profile-form [name="name"]').fill("Jordan")
-    page.get_by_role("button", name="Save profile", exact=True).click()
-    page.get_by_text("Profile saved.", exact=True).wait_for()
-    pending: list[Route] = []
-    page.route("**/chat", lambda route: pending.append(route))
-    page.get_by_role("button", name="Draft coach introduction", exact=True).click()
-    page.locator("#messages .user").filter(has_text="coach introduction").wait_for(
-        timeout=1500
-    )
-    pending[0].abort()

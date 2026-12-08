@@ -9,13 +9,10 @@ from pydantic import (
     BaseModel,
 )
 
+from src.memory.models import ToolCallRecord
 from src.config.constants import (
     AnswerKind,
     ReviewStatus,
-)
-from src.memory.models import (
-    ToolCallRecord,
-    IntroductionDraft,
 )
 
 
@@ -25,7 +22,6 @@ class AgentCandidate(BaseModel):
     kind: AnswerKind
     message: str
     program_ids: list[str] = Field(default_factory=list)
-    introduction: IntroductionDraft | None = None
 
 
 class CriticVerdict(BaseModel):
@@ -36,7 +32,7 @@ class CriticVerdict(BaseModel):
 
 
 class TurnOutcome(BaseModel):
-    """Expose the completed turn without rejected drafts or critic narratives."""
+    """Expose the completed turn without rejected candidates or critic narratives."""
 
     message: str
     review_status: ReviewStatus
