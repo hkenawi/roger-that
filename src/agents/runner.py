@@ -6,6 +6,7 @@ tool mutations persist even if review fails, while operation ownership always
 releases. Full SDK history is retained separately from visible chat messages."""
 
 import json
+import time
 import asyncio
 import logging
 
@@ -134,10 +135,17 @@ class RecruitingTurnRunner:
                     async with asyncio.timeout(self.analysis_seconds):
                         outcome = await self._complete_turn(context, query, outcome)
                 except TimeoutError:
+                    LOGGER.warning(
+                        "Turn timed out stage=%s reviews=%d feedback_returns=%d tools=%d",
+                        outcome.last_stage.value,
+                        outcome.reviews,
+                        outcome.feedback_returns,
+                        len(context.tool_calls),
+                    )
                     outcome.message = (
-                        "The analysis reached its time limit before review completed. "
+                        f"The analysis reached its time limit while {outcome.last_stage.value}. "
                         "Your saved profile and shortlist remain available. "
-                        "Try a narrower question."
+                        "Please retry this request; your saved profile does not need to be re-entered."
                     )
                     outcome.review_status = RUNTIME.review.TIMED_OUT
                     outcome.candidate = None
@@ -168,12 +176,21 @@ class RecruitingTurnRunner:
         """Allow the initial candidate and at most three feedback-driven revisions."""
         session: PlayerSession = context.session
         for iteration in range(RUNTIME.feedback_limit + 1):
+            outcome.last_stage = RUNTIME.stages.GENERATING
+            started: float = time.monotonic()
             result: RunResult = await Runner.run(
                 self.generator,
                 session.history,
                 context=context,
                 max_turns=20,
             )
+            LOGGER.info(
+                "Generator completed iteration=%d seconds=%.2f tools=%d",
+                iteration + 1,
+                time.monotonic() - started,
+                len(context.tool_calls),
+            )
+            outcome.last_stage = RUNTIME.stages.VALIDATING
             session.history = result.to_input_list()
             candidate: AgentCandidate = AgentCandidate.model_validate(
                 result.final_output
@@ -192,7 +209,8 @@ class RecruitingTurnRunner:
                     {
                         "query": query,
                         "conversation": [
-                            message.model_dump() for message in session.messages
+                            {"role": message.role.value, "content": message.content}
+                            for message in session.messages
                         ],
                         RUNTIME.fields.PROFILE: session.profile.model_dump(
                             mode=RUNTIME.serialization.JSON.value
@@ -211,6 +229,8 @@ class RecruitingTurnRunner:
                 if self.fallback_critic is not None:
                     reviewers.append(self.fallback_critic)
                 for reviewer in reviewers:
+                    outcome.last_stage = RUNTIME.stages.REVIEWING
+                    started = time.monotonic()
                     try:
                         with TRACER.start_as_current_span("roger.review"):
                             review: RunResult = await Runner.run(
@@ -218,6 +238,12 @@ class RecruitingTurnRunner:
                             )
                         verdict = CriticVerdict.model_validate(review.final_output)
                         outcome.reviews += 1
+                        LOGGER.info(
+                            "Reviewer completed iteration=%d seconds=%.2f sufficient=%s",
+                            iteration + 1,
+                            time.monotonic() - started,
+                            verdict.sufficient,
+                        )
                         break
                     except Exception as error:
                         LOGGER.warning("Reviewer unavailable: %s", type(error).__name__)

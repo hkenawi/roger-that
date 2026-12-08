@@ -6,6 +6,7 @@ there is no database, expiration process, or mock of internal state."""
 import pytest
 
 from src.memory.store import PlayerSession
+from src.memory.models import PlayerProfile
 from src.memory.store import (
     SessionBusy,
     SessionStore,
@@ -65,3 +66,26 @@ def test_recruiting_path_accepts_only_freshman_or_transfer(path: str) -> None:
     )
     with pytest.raises(ValueError):
         store.update_profile(session.id, {"recruiting_path": "undecided"})
+
+
+def test_conversational_profile_values_keep_goals_and_degree_credential() -> None:
+    """Accept natural casing while preserving the user's explicit academic route."""
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    profile: PlayerProfile = store.update_profile(
+        session.id,
+        {
+            "recruiting_path": "freshman",
+            "team": "men",
+            "degree_level": "undergraduate",
+            "credential": "Bachelor's degree",
+            "singles_goal": "compete for a roster place",
+            "doubles_goal": "undecided",
+        },
+    )
+    assert profile.recruiting_path == "Freshman"
+    assert profile.team == "Men"
+    assert profile.degree_level == "Undergraduate"
+    assert profile.credential == "Bachelor's degree"
+    assert profile.singles_goal == "compete for a roster place"
+    assert profile.doubles_goal == "undecided"

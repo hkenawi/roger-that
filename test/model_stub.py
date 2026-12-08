@@ -32,11 +32,14 @@ class ScriptedModel(Model):
         self.delay: float = delay
         self.calls: int = 0
         self.inputs: list[object] = []
+        self.instructions: list[str | None] = []
 
     async def get_response(self, *args: object, **kwargs: object) -> ModelResponse:
         """Return one controlled provider response through the SDK interface."""
         self.calls += 1
         self.inputs.append(kwargs.get("input"))
+        prompt: object = kwargs.get("system_instructions")
+        self.instructions.append(prompt if isinstance(prompt, str) else None)
         await asyncio.sleep(self.delay)
         output: str | ResponseFunctionToolCall | Exception = self.outputs.pop(0)
         if isinstance(output, Exception):

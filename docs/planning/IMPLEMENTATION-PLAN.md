@@ -91,6 +91,17 @@ This is separate from hard school-selection criteria and is not a probability,
 a roster-size rule, or a guarantee of playing time. Tool results and evidence
 cards expose components, sample sizes, rating flags, and limitations.
 
+### Profile capture and timeout diagnostics
+
+ADR 0030 supplies the current confirmed profile and missing recommendation fields
+through SDK dynamic instructions on each generator step. Tool edit fields are
+typed, existing enum choices accept casing differences, and already supplied
+goals/credentials must be saved rather than requested again. Clarification
+answers continue the original search. Full SDK history is retained; the critic
+receives conversation prose and current evidence without duplicated historical
+tool payloads. Timeout results identify the actual processing stage while
+preserving the 120-second limit and bounded review policy.
+
 ### Runtime and ownership
 
 - FastAPI serves the HTTP interface and a plain HTML/CSS/JavaScript frontend.

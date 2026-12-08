@@ -9,8 +9,10 @@ from pydantic import (
     BaseModel,
 )
 
+from src.config.constants import RUNTIME
 from src.memory.models import ToolCallRecord
 from src.config.constants import (
+    TurnStage,
     AnswerKind,
     ReviewStatus,
 )
@@ -37,6 +39,7 @@ class TurnOutcome(BaseModel):
     message: str
     review_status: ReviewStatus
     candidate: AgentCandidate | None = None
+    last_stage: TurnStage = RUNTIME.stages.GENERATING
     reviews: int = 0
     feedback_returns: int = 0
     tool_calls: list[ToolCallRecord] = Field(default_factory=list)

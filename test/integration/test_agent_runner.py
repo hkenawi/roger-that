@@ -183,3 +183,113 @@ async def test_alternate_reviewer_failure_uses_configured_gemini_fallback(
     )
     assert result.review_status == "passed"
     assert result.candidate is not None
+
+
+@pytest.mark.parametrize("slow_stage", ["generating", "reviewing"])
+async def test_timeout_identifies_the_stage_that_was_actually_running(
+    dataset: RecruitingDataset,
+    slow_stage: str,
+) -> None:
+    """A generator timeout must not be misreported as a completed review failure."""
+    settings = load_settings()
+    candidate = AgentCandidate(kind="answer", message="A supported explanation.")
+    runner = RecruitingTurnRunner(
+        create_generator_agent(
+            settings,
+            ScriptedModel(
+                [candidate.model_dump_json()],
+                delay=0.1 if slow_stage == "generating" else 0,
+            ),
+        ),
+        create_critic_agent(
+            settings,
+            ScriptedModel(
+                [
+                    CriticVerdict(
+                        sufficient=True, feedback="Sufficient"
+                    ).model_dump_json()
+                ],
+                delay=0.1 if slow_stage == "reviewing" else 0,
+            ),
+        ),
+        analysis_seconds=0.03,
+    )
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    result = await runner.run_turn(dataset, store, session.id, "Explain the school")
+    assert result.review_status == "timed_out"
+    assert slow_stage in result.message
+    assert not session.busy
+
+
+async def test_generator_receives_current_profile_without_duplicate_review_evidence(
+    dataset: RecruitingDataset,
+) -> None:
+    """Supply current facts directly and keep prior tool payloads out of chat prose."""
+    import json
+
+    from openai.types.responses import ResponseFunctionToolCall
+
+    settings: ApplicationSettings = load_settings()
+    program_id: str = next(
+        program.id
+        for program in dataset.programs.values()
+        if program.college == "Baylor University" and program.team == "Men"
+    )
+    candidate: AgentCandidate = AgentCandidate(
+        kind="answer",
+        message="A supported program explanation.",
+        program_ids=[program_id],
+    )
+    generator: ScriptedModel = ScriptedModel(
+        [
+            item
+            for index in range(2)
+            for item in (
+                ResponseFunctionToolCall(
+                    type="function_call",
+                    name="read_program_evidence",
+                    call_id=f"facts-{index}",
+                    arguments=json.dumps(
+                        {"program_id": program_id, "subject_query": "Computer Science"}
+                    ),
+                ),
+                candidate.model_dump_json(),
+            )
+        ]
+    )
+    critic: ScriptedModel = ScriptedModel(
+        [
+            CriticVerdict(sufficient=True, feedback="Sufficient").model_dump_json(),
+        ]
+        * 2
+    )
+    runner: RecruitingTurnRunner = RecruitingTurnRunner(
+        create_generator_agent(settings, generator),
+        create_critic_agent(settings, critic),
+    )
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    store.update_profile(session.id, {"singles_goal": "Compete for a roster place"})
+    await runner.run_turn(dataset, store, session.id, "Explain Baylor")
+    store.update_profile(session.id, {"singles_goal": "Play singles by sophomore year"})
+    await runner.run_turn(dataset, store, session.id, "Update that explanation")
+    assert "Play singles by sophomore year" in (generator.instructions[-1] or "")
+    assert "Compete for a roster place" not in (generator.instructions[-1] or "")
+    review_input: object = critic.inputs[-1]
+    if isinstance(review_input, list):
+        review_message: object = review_input[-1]
+        assert isinstance(review_message, dict)
+        review_input = review_message.get("content")
+    assert isinstance(review_input, str)
+    review_payload: dict[str, object] = json.loads(review_input)
+    conversation: object = review_payload["conversation"]
+    assert isinstance(conversation, list)
+    assert all(
+        isinstance(message, dict) and "tool_calls" not in message
+        for message in conversation
+    )
+    evidence: object = review_payload["tool_evidence"]
+    assert isinstance(evidence, list)
+    assert len(evidence) == 1
+    assert len(session.activity) == 2

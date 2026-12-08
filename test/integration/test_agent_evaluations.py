@@ -20,6 +20,15 @@ from src.recruiting_data.models import RecruitingDataset
 from src.agents.generator.agent import create_generator_agent
 
 
+COMPLETE_RECRUITING_REQUEST: str = (
+    "I’m a freshman recruit seeking men’s tennis for Fall 2027. My singles UTR "
+    "is 11 and doubles UTR is 12. My singles goal is to compete for a roster "
+    "place; my doubles goal is undecided. I want an undergraduate bachelor’s "
+    "degree in Computer Science, require Texas, am a Texas resident, and have "
+    "a $60,000 annual tuition-and-required-fees ceiling. Find matching programs."
+)
+
+
 @pytest.mark.model_eval
 async def test_real_agent_clarifies_broad_query(dataset: RecruitingDataset) -> None:
     """A broad discovery question asks for context before offering programs."""
@@ -234,3 +243,107 @@ async def test_real_agent_redirects_correspondence_requests_to_recruiting(
     assert "recruit" in result.message.lower()
     assert "dear coach" not in result.message.lower()
     assert "subject:" not in result.message.lower()
+
+
+@pytest.mark.model_eval
+async def test_real_agent_saves_complete_request_without_reasking_supplied_goals(
+    dataset: RecruitingDataset,
+) -> None:
+    """Regress the reported all-in-one recruiting request through actual Gemini."""
+    settings: ApplicationSettings = load_settings()
+    configure_tracing(settings)
+    runner: RecruitingTurnRunner = RecruitingTurnRunner(
+        create_generator_agent(settings),
+        create_critic_agent(settings),
+    )
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    result: TurnOutcome = await runner.run_turn(
+        dataset,
+        store,
+        session.id,
+        COMPLETE_RECRUITING_REQUEST,
+    )
+    assert result.review_status == "passed"
+    assert result.candidate is not None
+    assert result.candidate.kind == "recommendation"
+    assert session.profile.singles_goal
+    assert session.profile.doubles_goal
+    assert session.profile.credential == "Bachelor's degree"
+    assert session.profile.budget_confirmed and session.profile.location_confirmed
+    assert session.profile.states == ["TX"]
+    assert not session.profile.list_missing_interview_fields()
+    assert not any(
+        call.name == "update_player_profile" and not call.succeeded
+        for call in result.tool_calls
+    )
+    allowed: set[str] = {
+        "Abilene Christian University",
+        "Baylor University",
+        "University Of Texas, Rio Grande Valley",
+        "University of Texas at Arlington",
+    }
+    assert result.candidate.program_ids
+    assert all(
+        dataset.programs[key].college in allowed for key in result.candidate.program_ids
+    )
+
+
+@pytest.mark.model_eval
+async def test_real_agent_finishes_pending_search_after_goal_clarification(
+    dataset: RecruitingDataset,
+) -> None:
+    """Resume the reported partial-profile state without another confirmation loop."""
+    from src.memory.models import ChatMessage
+
+    settings: ApplicationSettings = load_settings()
+    configure_tracing(settings)
+    runner: RecruitingTurnRunner = RecruitingTurnRunner(
+        create_generator_agent(settings),
+        create_critic_agent(settings),
+    )
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    store.update_profile(
+        session.id,
+        {
+            "recruiting_path": "Freshman",
+            "team": "Men",
+            "arrival_season": "Fall 2027",
+            "singles_rating": 11,
+            "doubles_rating": 12,
+            "degree_level": "Undergraduate",
+            "major": "Computer Science",
+            "states": ["TX"],
+            "residency_state": "TX",
+            "annual_budget": 60000,
+            "budget_confirmed": True,
+            "location_confirmed": True,
+        },
+    )
+    session.messages.extend(
+        [
+            ChatMessage(role="user", content=COMPLETE_RECRUITING_REQUEST),
+            ChatMessage(
+                role="assistant",
+                content="I saved your details. Could you let me know your singles and doubles goals?",
+            ),
+        ]
+    )
+    session.history.extend(
+        {"role": message.role.value, "content": message.content}
+        for message in session.messages
+    )
+    result: TurnOutcome = await runner.run_turn(
+        dataset,
+        store,
+        session.id,
+        "I would like to play singles by my sophomore year and doubles I dont particularly care",
+    )
+    assert result.review_status == "passed"
+    assert result.candidate is not None
+    assert result.candidate.kind == "recommendation"
+    assert "sophomore" in (session.profile.singles_goal or "").lower()
+    assert session.profile.doubles_goal
+    assert session.profile.credential == "Bachelor's degree"
+    assert result.candidate.program_ids

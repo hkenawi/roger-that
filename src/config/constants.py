@@ -29,6 +29,14 @@ class ReviewStatus(StrEnum):
     FAILED = "failed"
 
 
+class TurnStage(StrEnum):
+    """Identify the actual stage consuming a turn's shared deadline."""
+
+    GENERATING = "generating"
+    VALIDATING = "validating"
+    REVIEWING = "reviewing"
+
+
 class AnswerKind(StrEnum):
     INTERVIEW = "interview"
     ANSWER = "answer"
@@ -71,6 +79,7 @@ class RuntimeConstants:
     environment: type[EnvironmentKey] = EnvironmentKey
     review: type[ReviewStatus] = ReviewStatus
     answers: type[AnswerKind] = AnswerKind
+    stages: type[TurnStage] = TurnStage
     serialization: type[SerializationMode] = SerializationMode
     roles: type[MessageRole] = MessageRole
     fields: type[SharedField] = SharedField

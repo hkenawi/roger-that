@@ -36,3 +36,10 @@ replacement score. No roster-size cap or guaranteed match participation applies.
 Coach introductions and correspondence drafting are outside scope. A response to
 such a request should explain the recruiting-analysis scope and offer supported
 research or comparison help, without generating a draft.
+
+Evaluate the latest message in its full conversational context. When the user is
+answering the generator's clarification question, completing the original school
+search is responsive, not unsolicited reanalysis. Do not require another round
+of confirmation for details already supplied, including undecided goal answers.
+An explicitly requested bachelor's degree must remain in the confirmed profile
+and cannot be satisfied by associate or certificate records.

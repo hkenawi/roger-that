@@ -29,12 +29,15 @@ from agents import (
 )
 
 from src.config.constants import RUNTIME
-from src.memory.models import ToolCallRecord
 from src.memory.store import (
     SessionStore,
     PlayerSession,
 )
 from src.recruiting_data.models import RecruitingDataset
+from src.memory.models import (
+    ProfileField,
+    ToolCallRecord,
+)
 from src.recruiting_data.opportunity import (
     SCORING,
     ScoreDiscipline,
@@ -64,7 +67,7 @@ TOOLS: ToolVocabulary = ToolVocabulary()
 class ProfileChange(BaseModel):
     """Carry an explicit profile field/value; full validation occurs atomically."""
 
-    field: str
+    field: ProfileField
     value: str | float | bool | list[str] | None
 
 
@@ -117,6 +120,9 @@ def _record_operation(
 def _read_state(context: RecruitingContext) -> dict[str, JsonValue]:
     """Return the relevant player state without exposing SDK history."""
     session: PlayerSession = context.session
+    missing_fields: list[JsonValue] = list(
+        session.profile.list_missing_interview_fields()
+    )
     return {
         RUNTIME.fields.PROFILE: session.profile.model_dump(
             mode=RUNTIME.serialization.JSON.value
@@ -125,6 +131,7 @@ def _read_state(context: RecruitingContext) -> dict[str, JsonValue]:
             entry.model_dump(mode=RUNTIME.serialization.JSON.value)
             for entry in session.shortlist.values()
         ],
+        "missing_recommendation_fields": missing_fields,
         "offer_updated_analysis": session.analysis_stale,
     }
 
@@ -149,7 +156,9 @@ def update_player_profile(
 
     Use exact PlayerProfile field names from read_player_state. Set
     budget_confirmed/location_confirmed when the player answers those topics,
-    including no restriction. Explicit unknown/undecided text is acceptable."""
+    including no restriction. Save singles_goal and doubles_goal when supplied in
+    conversation, and save an explicit credential such as Bachelor's degree.
+    Preserve existing restrictions. Explicit unknown/undecided goals are valid."""
     context: RecruitingContext = wrapper.context
 
     def apply_profile_changes() -> JsonValue:

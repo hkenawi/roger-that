@@ -40,10 +40,35 @@ class CriterionStrength(StrEnum):
     PREFERRED = "preferred"
 
 
+class ProfileField(StrEnum):
+    """Constrain profile-tool edits to the exact supported field names."""
+
+    NAME = "name"
+    RECRUITING_PATH = "recruiting_path"
+    TEAM = "team"
+    ARRIVAL_SEASON = "arrival_season"
+    SINGLES_GOAL = "singles_goal"
+    DOUBLES_GOAL = "doubles_goal"
+    SINGLES_RATING = "singles_rating"
+    DOUBLES_RATING = "doubles_rating"
+    DEGREE_LEVEL = "degree_level"
+    CREDENTIAL = "credential"
+    MAJOR = "major"
+    MAJOR_STRENGTH = "major_strength"
+    ANNUAL_BUDGET = "annual_budget"
+    BUDGET_CONFIRMED = "budget_confirmed"
+    RESIDENCY_STATE = "residency_state"
+    STATES = "states"
+    LOCATION_STRENGTH = "location_strength"
+    LOCATION_CONFIRMED = "location_confirmed"
+    DIVISIONS = "divisions"
+
+
 @dataclass(frozen=True)
 class ProfileVocabulary:
     """Expose domain choices without repeating shared string literals."""
 
+    fields: type[ProfileField] = ProfileField
     paths: type[RecruitingPath] = RecruitingPath
     degrees: type[DegreeLevel] = DegreeLevel
     teams: type[TeamCategory] = TeamCategory
@@ -77,6 +102,27 @@ class PlayerProfile(BaseModel):
     location_confirmed: bool = False
     divisions: list[str] = Field(default_factory=list)
 
+    @field_validator(
+        PROFILE.fields.RECRUITING_PATH,
+        PROFILE.fields.TEAM,
+        PROFILE.fields.DEGREE_LEVEL,
+        mode="before",
+    )
+    @classmethod
+    def normalize_profile_choices(cls, value: object) -> object:
+        """Accept casing differences while retaining the same supported choices."""
+        if isinstance(value, str):
+            choices: tuple[type[StrEnum], ...] = (
+                PROFILE.paths,
+                PROFILE.teams,
+                PROFILE.degrees,
+            )
+            for group in choices:
+                for choice in group:
+                    if value.strip().casefold() == choice.value.casefold():
+                        return choice.value
+        return value
+
     @field_validator("residency_state")
     @classmethod
     def normalize_residency_state(cls, value: str | None) -> str | None:
@@ -94,19 +140,19 @@ class PlayerProfile(BaseModel):
     def list_missing_interview_fields(self) -> list[str]:
         """Identify unanswered broad-discovery topics; explicit unknowns count."""
         required: tuple[str, ...] = (
-            "recruiting_path",
-            "team",
-            "arrival_season",
-            "singles_goal",
-            "doubles_goal",
-            "degree_level",
-            "major",
+            PROFILE.fields.RECRUITING_PATH,
+            PROFILE.fields.TEAM,
+            PROFILE.fields.ARRIVAL_SEASON,
+            PROFILE.fields.SINGLES_GOAL,
+            PROFILE.fields.DOUBLES_GOAL,
+            PROFILE.fields.DEGREE_LEVEL,
+            PROFILE.fields.MAJOR,
         )
         missing: list[str] = [key for key in required if not getattr(self, key)]
         if not self.budget_confirmed:
-            missing.append("annual_budget")
+            missing.append(PROFILE.fields.ANNUAL_BUDGET)
         if not self.location_confirmed:
-            missing.append("states")
+            missing.append(PROFILE.fields.STATES)
         return missing
 
 
