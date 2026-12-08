@@ -121,11 +121,10 @@ class SessionStore:
         session: PlayerSession = self.read_session(session_id)
         if session.draft is None:
             raise ValueError("No introduction has been prepared yet")
-        session.draft = session.draft.model_copy(
-            update={
-                "subject": subject,
-                "body": body,
-                RUNTIME.fields.USER_EDITED: True,
-            }
+        session.draft = IntroductionDraft(
+            program_id=session.draft.program_id,
+            subject=subject,
+            body=body,
+            user_edited=True,
         )
         return session.draft

@@ -3,7 +3,7 @@
 "use strict";
 const SESSION_KEY = "roger.session";
 const $ = (selector) => document.querySelector(selector);
-const state = { session: null, busy: false, pendingMessage: null };
+const state = { session: null, busy: false, pendingMessage: null, draftGuidance: null };
 const money = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
 const numericFields = new Set(["annual_budget", "singles_rating", "doubles_rating"]);
 const arrayFields = new Set(["states", "divisions", "video_links"]);
@@ -53,6 +53,7 @@ function renderMessages() {
     role: "assistant", content: "Hi, I'm Roger. If you haven't set your profile yet, take a moment to do that and click Save profile before we continue. Then ask me a specific question about your recruiting goals or a school.",
   }];
   const displayed = [...messages];
+  if (state.draftGuidance !== null) displayed.push({role: "assistant", content: state.draftGuidance});
   if (state.pendingMessage !== null) displayed.push({role: "user", content: state.pendingMessage});
   if (state.busy && state.pendingMessage !== null) displayed.push({role: "assistant", content: "Roger is working…"});
   displayed.forEach(message => {
@@ -191,6 +192,7 @@ async function mutate(suffix, method, body, successMessage = "Saved.") {
   setBusy(true);
   try {
     state.session = await request(basePath() + suffix, method, body);
+    if (suffix === "/profile") state.draftGuidance = null;
     render();
     notice(state.session.analysis_stale ? "Profile saved. Would you like an updated analysis?" : successMessage);
     return true;
@@ -199,6 +201,7 @@ async function mutate(suffix, method, body, successMessage = "Saved.") {
 }
 async function sendMessage(query) {
   if (state.busy || !query.trim()) return;
+  state.draftGuidance = null;
   state.pendingMessage = query;
   $("#query").value = "";
   setBusy(true);
@@ -238,6 +241,22 @@ $("#profile-form").addEventListener("submit", event => {
   });
   mutate("/profile", "PATCH", {changes}, "Profile saved.");
 });
+$("#draft-introduction").addEventListener("click", () => {
+  if (state.busy) return;
+  const hasProfile = Array.from($("#profile-form").elements).some(field => {
+    if (!field.name || field.name.endsWith("_strength")) return false;
+    const value = state.session.profile[field.name];
+    return Array.isArray(value) ? value.length > 0 : value !== null && value !== undefined && value !== false && value !== "";
+  });
+  if (!hasProfile) {
+    state.draftGuidance = "Create your profile and click Save profile first for the best introduction. Then click Draft coach introduction again, and I'll help you choose a school and prepare it.";
+    renderMessages();
+    $(".conversation").scrollIntoView({behavior: "smooth", block: "start"});
+    return;
+  }
+  sendMessage("Help me draft a coach introduction. First ask which school and program I want, then clarify any missing player facts needed for a useful introduction.");
+  $(".conversation").scrollIntoView({behavior: "smooth", block: "start"});
+});
 $("#draft-form").addEventListener("submit", event => {
   event.preventDefault();
   mutate("/draft", "PATCH", {subject: $("#draft-subject").value, body: $("#draft-body").value}, "Introduction edits saved.");
@@ -247,7 +266,8 @@ $("#copy-draft").addEventListener("click", async () => {
   const body = $("#draft-body").value;
   if (!await mutate("/draft", "PATCH", {subject, body}, "Introduction saved.")) return;
   try {
-    await navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`);
+    const savedDraft = state.session.draft;
+    await navigator.clipboard.writeText(`Subject: ${savedDraft.subject}\n\n${savedDraft.body}`);
     $("#draft-status").textContent = "COPIED";
     notice("Introduction copied. Paste it into your email when you're ready.");
   } catch (_) {
@@ -258,7 +278,7 @@ $("#copy-draft").addEventListener("click", async () => {
 $("#new-session").addEventListener("click", async () => {
   if (state.busy || !confirm("Start a fresh session? Your current tab will switch to an empty profile and conversation.")) return;
   setBusy(true);
-  try {state.pendingMessage = null; state.session = await request("/api/sessions", "POST"); storeSessionId(state.session.id); render(); notice("New session ready.");}
+  try {state.draftGuidance = null; state.pendingMessage = null; state.session = await request("/api/sessions", "POST"); storeSessionId(state.session.id); render(); notice("New session ready.");}
   catch (error) {notice(error.message, true);} finally {setBusy(false);}
 });
 async function initialize() {

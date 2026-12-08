@@ -237,18 +237,21 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     ).wait_for()
     page.get_by_role("button", name="Prepare introduction ↗").click()
     page.locator("#draft-body").wait_for(state="visible")
-    page.locator("#draft-body").fill("My edited introduction for Baylor.")
+    page.locator("#draft-body").fill("My edited introduction — for Baylor.")
     page.get_by_role("button", name="Save edits", exact=True).click()
     page.get_by_text("Introduction edits saved.", exact=True).wait_for()
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.locator("#draft-body").fill("My edited introduction - for Baylor.")
     page.get_by_role("button", name="Copy introduction", exact=True).click()
     page.get_by_text("COPIED", exact=True).wait_for()
-    assert "My edited introduction" in page.evaluate("navigator.clipboard.readText()")
+    assert "My edited introduction, for Baylor." in page.evaluate(
+        "navigator.clipboard.readText()"
+    )
     page.reload()
     page.wait_for_function("!document.querySelector('#send').disabled")
     assert (
         page.locator("#draft-body").input_value()
-        == "My edited introduction for Baylor."
+        == "My edited introduction, for Baylor."
     )
     assert form.locator('[name="name"]').input_value() == "Jordan"
     assert page.locator("#messages .tool-call").count() == 5
@@ -285,3 +288,30 @@ def test_failed_send_preserves_input_and_retry_does_not_duplicate_message(
     page.locator("#query").press("Enter")
     page.get_by_text("What are your singles and doubles goals?", exact=False).wait_for()
     assert page.locator("#messages .user").count() == 1
+
+
+@pytest.mark.browser
+def test_draft_button_guides_profile_setup_before_starting_chat(
+    page: Page,
+    journey_url: str,
+) -> None:
+    """Offer profile setup immediately, then route drafting through normal chat."""
+    page.goto(journey_url)
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    assert (
+        page.get_by_role("button", name="Draft coach introduction", exact=True).count()
+        == 1
+    )
+    page.get_by_role("button", name="Draft coach introduction", exact=True).click()
+    page.locator("#messages").get_by_text("Create your profile", exact=False).wait_for()
+    assert page.locator("#messages .user").count() == 0
+    page.locator('#profile-form [name="name"]').fill("Jordan")
+    page.get_by_role("button", name="Save profile", exact=True).click()
+    page.get_by_text("Profile saved.", exact=True).wait_for()
+    pending: list[Route] = []
+    page.route("**/chat", lambda route: pending.append(route))
+    page.get_by_role("button", name="Draft coach introduction", exact=True).click()
+    page.locator("#messages .user").filter(has_text="coach introduction").wait_for(
+        timeout=1500
+    )
+    pending[0].abort()

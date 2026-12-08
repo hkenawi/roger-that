@@ -40,8 +40,19 @@ def test_http_profile_chat_shortlist_draft_and_restore(
         introduction={
             "program_id": program.id,
             "subject": "Jordan — prospective recruit",
-            "body": "Coach, I am Jordan and interested in Baylor's program.",
+            "body": "Coach, I am Jordan — I am interested in Baylor - and Computer Science.",
         },
+    )
+    provider_output: str = (
+        candidate.model_dump_json()
+        .replace(
+            "Jordan, prospective recruit",
+            "Jordan — prospective recruit",
+        )
+        .replace(
+            "Coach, I am Jordan, I am interested in Baylor, and Computer Science.",
+            "Coach, I am Jordan — I am interested in Baylor - and Computer Science.",
+        )
     )
     model: ScriptedModel = ScriptedModel(
         [
@@ -51,7 +62,7 @@ def test_http_profile_chat_shortlist_draft_and_restore(
                 call_id="evidence-1",
                 arguments='{"program_id":"' + program.id + '","subject_query":""}',
             ),
-            candidate.model_dump_json(),
+            provider_output,
         ]
     )
     runner: RecruitingTurnRunner = RecruitingTurnRunner(
@@ -100,6 +111,14 @@ def test_http_profile_chat_shortlist_draft_and_restore(
         assert response.json()["outcome"]["review_status"] == "passed"
         assert response.json()["session"]["draft"]["program_id"] == program.id
         assert (
+            response.json()["session"]["draft"]["subject"]
+            == "Jordan, prospective recruit"
+        )
+        assert (
+            response.json()["session"]["draft"]["body"]
+            == "Coach, I am Jordan, I am interested in Baylor, and Computer Science."
+        )
+        assert (
             client.put(
                 base + "/shortlist/" + program.id, json={"notes": "CS"}
             ).status_code
@@ -110,13 +129,17 @@ def test_http_profile_chat_shortlist_draft_and_restore(
                 base + "/draft",
                 json={
                     "subject": "Edited subject",
-                    "body": "My edited introduction",
+                    "body": "My edited introduction — with experience - and a video: https://example.com/my-video",
                 },
             ).status_code
             == 200
         )
         restored: dict[str, JsonValue] = client.get(base).json()
         assert restored["draft"]["subject"] == "Edited subject"
+        assert (
+            restored["draft"]["body"]
+            == "My edited introduction, with experience, and a video: https://example.com/my-video"
+        )
         assert restored["draft"]["user_edited"]
         assert len(restored["messages"]) == 3
         assert "now I know your preferences" in restored["messages"][0]["content"]

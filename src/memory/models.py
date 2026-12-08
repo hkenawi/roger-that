@@ -4,6 +4,8 @@ Unknown fields stay explicit. Temporary comparisons copy these records, and
 historical assessments retain the exact profile used rather than changing when
 the player edits their current preferences."""
 
+import re
+
 from enum import StrEnum
 from dataclasses import dataclass
 from pydantic import (
@@ -126,6 +128,19 @@ class IntroductionDraft(BaseModel):
     subject: str
     body: str
     user_edited: bool = False
+
+    @field_validator("subject", "body")
+    @classmethod
+    def normalize_introduction_punctuation(cls, value: str) -> str:
+        """Use commas instead of dash punctuation while preserving contact links."""
+        parts: list[str] = re.split(
+            r"(https?://[^\s]+|[^\s@]+@[^\s@]+\.[^\s@]+)",
+            value,
+        )
+        for index in range(0, len(parts), 2):
+            text: str = re.sub(r"(?<=\w)-(?=\w)", " ", parts[index])
+            parts[index] = re.sub(r"[ \t]*[—–-][ \t]*", ", ", text)
+        return "".join(parts)
 
 
 class ToolCallRecord(BaseModel):

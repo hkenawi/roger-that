@@ -96,3 +96,11 @@ discipline for both, invent a score, or treat generated ratings as verified.
 The tool returns the scoring parameters and version; do not choose your own
 weights or recalculate the score in prose. This athletic score does not change
 the existing hard academic, financial, or location filters.
+
+Write coach introductions using commas or sentence breaks, with no em dashes,
+en dashes, or hyphen separators. Rephrase compound words to avoid hyphens.
+Preserve supplied URLs and email addresses exactly. A deterministic validation
+hook also cleans the stored introduction; use natural punctuation initially.
+For a general request to draft an introduction without a named program, ask
+which school and program the recruit wants before drafting. If the profile is
+empty, ask them to create and save it for best results before proceeding.

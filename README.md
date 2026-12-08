@@ -40,7 +40,8 @@ uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers 1
 ```
 
 Open [localhost:8000](http://localhost:8000). Chat or edit **Your profile**, save
-programs, add notes, and ask for a school-specific introduction. Edit it and use
+programs, add notes, and click **Draft coach introduction**. If your profile is
+empty, Roger prompts you to create it first for best results. Edit the draft and use
 **Copy introduction**; nothing is sent. Expand **Tool call** rows inside the conversation for completed
 tool inputs/results. The browser tab restores its session after refresh while
 the backend retains it. Fees mean annual tuition and required fees for 2024–25;
