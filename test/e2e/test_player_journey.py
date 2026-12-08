@@ -298,10 +298,7 @@ def test_draft_button_guides_profile_setup_before_starting_chat(
     """Offer profile setup immediately, then route drafting through normal chat."""
     page.goto(journey_url)
     page.wait_for_function("!document.querySelector('#send').disabled")
-    assert (
-        page.get_by_role("button", name="Draft coach introduction", exact=True).count()
-        == 1
-    )
+    assert page.locator(".conversation #suggestions #draft-introduction").count() == 1
     page.get_by_role("button", name="Draft coach introduction", exact=True).click()
     page.locator("#messages").get_by_text("Create your profile", exact=False).wait_for()
     assert page.locator("#messages .user").count() == 0

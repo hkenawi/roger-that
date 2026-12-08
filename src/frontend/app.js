@@ -75,7 +75,6 @@ function renderMessages() {
     container.append(node);
   });
   container.scrollTop = container.scrollHeight;
-  $("#suggestions").hidden = state.session.messages.length > 0 || state.pendingMessage !== null;
 }
 function renderProfile() {
   const form = $("#profile-form");

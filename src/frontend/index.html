@@ -29,6 +29,7 @@
         <div id="suggestions" class="suggestions">
           <button data-query="Help me find college tennis programs that fit my goals.">Find my fit ↗</button>
           <button data-query="What does the workbook say about Baylor University's men's tennis program?">Explore a school ↗</button>
+          <button id="draft-introduction" type="button">Draft coach introduction</button>
         </div>
         <form id="chat-form">
           <label class="sr-only" for="query">Message Roger</label>
@@ -69,7 +70,7 @@
     </section>
     <div class="lower-grid">
       <section class="panel" aria-labelledby="shortlist-title"><div class="panel-heading"><h2 id="shortlist-title">Your shortlist</h2><span id="shortlist-count" class="pill">0 SAVED</span></div><div id="shortlist"></div></section>
-      <section class="panel" aria-labelledby="draft-title"><div class="panel-heading"><h2 id="draft-title">Coach introduction</h2><span id="draft-status" class="pill">NO DRAFT</span></div><p class="muted">One program at a time. Edit it here, then copy it into your own email.</p><button id="draft-introduction" class="secondary" type="button">Draft coach introduction</button><div id="no-draft" class="empty">Ask Roger to prepare an introduction for a school.</div><form id="draft-form" hidden><label>Subject<input id="draft-subject" maxlength="500"></label><label>Introduction<textarea id="draft-body" rows="10" maxlength="20000"></textarea></label><div class="button-row"><button class="secondary" type="submit">Save edits</button><button id="copy-draft" class="primary" type="button">Copy introduction</button></div></form></section>
+      <section class="panel" aria-labelledby="draft-title"><div class="panel-heading"><h2 id="draft-title">Coach introduction</h2><span id="draft-status" class="pill">NO DRAFT</span></div><p class="muted">One program at a time. Edit it here, then copy it into your own email.</p><div id="no-draft" class="empty">Ask Roger to prepare an introduction for a school.</div><form id="draft-form" hidden><label>Subject<input id="draft-subject" maxlength="500"></label><label>Introduction<textarea id="draft-body" rows="10" maxlength="20000"></textarea></label><div class="button-row"><button class="secondary" type="submit">Save edits</button><button id="copy-draft" class="primary" type="button">Copy introduction</button></div></form></section>
     </div>
   </main>
   <footer><span class="wordmark">roger.</span><span>A little clarity for your next chapter.</span><span>Class project · Session memory only</span></footer>
