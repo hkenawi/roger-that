@@ -167,6 +167,15 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     assert "YOUR NEXT COURT STARTS HERE" not in page.locator("body").inner_text()
     page.get_by_role("button", name="Edit profile", exact=True).click()
     form: Locator = page.locator("#profile-form")
+    assert page.locator("#profile-summary").is_hidden()
+    assert page.locator("#profile-prompt").is_hidden()
+    assert page.locator(".profile-panel").evaluate("node => node.scrollTop") == 0
+    form.locator('[name="name"]').fill("Unsaved edit")
+    page.get_by_role("button", name="Cancel", exact=True).click()
+    assert form.is_hidden()
+    assert page.locator("#profile-summary").is_visible()
+    page.get_by_role("button", name="Edit profile", exact=True).click()
+    assert form.locator('[name="name"]').input_value() == ""
     for field in (
         "singles_goal",
         "doubles_goal",
@@ -197,6 +206,9 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         form.locator(f'[name="{key}"]').select_option(value)
     page.get_by_role("button", name="Save profile", exact=True).click()
     page.get_by_text("Profile saved.", exact=True).wait_for()
+    assert form.is_hidden()
+    assert page.locator("#profile-summary").is_visible()
+    assert "Jordan" in page.locator("#profile-summary").inner_text()
     page.locator("#messages").get_by_text(
         "now I know your preferences", exact=False
     ).wait_for()

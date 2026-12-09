@@ -84,7 +84,7 @@ function renderProfile() {
     if (Array.isArray(value)) field.value = value.join(", ");
     else field.value = value === null ? "" : value;
   });
-  $("#reanalysis").hidden = !state.session.analysis_stale;
+  $("#reanalysis").hidden = !state.session.analysis_stale || !form.hidden;
   const profile = state.session.profile;
   const summary = $("#profile-summary");
   summary.replaceChildren();
@@ -260,22 +260,33 @@ $("#profile-form").addEventListener("submit", event => {
   });
   mutate("/profile", "PATCH", {changes}, "Profile saved.").then(saved => {
     if (saved) {
-      $("#profile-form").hidden = true;
-      $("#edit-profile").setAttribute("aria-expanded", "false");
+      setProfileEditing(false);
     }
   });
 });
 $("#new-session").addEventListener("click", async () => {
   if (state.busy || !confirm("Start a fresh session? Your current tab will switch to an empty profile and conversation.")) return;
   setBusy(true);
-  try {state.pendingMessage = null; state.session = await request("/api/sessions", "POST"); storeSessionId(state.session.id); render(); notice("New session ready.");}
+  try {state.pendingMessage = null; state.session = await request("/api/sessions", "POST"); storeSessionId(state.session.id); render(); setProfileEditing(false); notice("New session ready.");}
   catch (error) {notice(error.message, true);} finally {setBusy(false);}
 });
+function setProfileEditing(editing) {
+  const panel = $(".profile-panel");
+  $("#profile-form").hidden = !editing;
+  $("#profile-summary").hidden = editing;
+  $("#profile-prompt").hidden = editing;
+  $("#reanalysis").hidden = editing || !state.session.analysis_stale;
+  $("#edit-profile").textContent = editing ? "Cancel" : "Edit profile";
+  $("#edit-profile").setAttribute("aria-expanded", String(editing));
+  panel.scrollTop = 0;
+  panel.classList.toggle("is-editing", editing);
+  if (editing) $("#profile-form").elements.namedItem("name").focus({preventScroll: true});
+  else $("#edit-profile").focus({preventScroll: true});
+}
 $("#edit-profile").addEventListener("click", () => {
-  const form = $("#profile-form");
-  form.hidden = !form.hidden;
-  $("#edit-profile").setAttribute("aria-expanded", String(!form.hidden));
-  if (!form.hidden) form.elements.namedItem("name").focus();
+  const editing = $("#profile-form").hidden;
+  if (!editing) renderProfile();
+  setProfileEditing(editing);
 });
 $("#open-shortlist").addEventListener("click", () => $("#shortlist-drawer").showModal());
 $("#close-shortlist").addEventListener("click", () => $("#shortlist-drawer").close());
