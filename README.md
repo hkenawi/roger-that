@@ -19,7 +19,7 @@ and sessions disappear when the backend restarts. No live research or email send
 - Generator/Critic (Multi-Agent): use Gemini through the OpenAI Agents SDK with bounded review (`src/agents/runner.py`).
 - Pydantic + openpyxl: validate records and load the seven program-data collections (`src/recruiting_data/`).
 - FastAPI + HTML/CSS/JS: serve the chat and session profile (`src/api/`, `src/frontend/`, `src/memory/`).
-- OpenTelemetry + Langfuse: instrument agent/model/tool work; hosted export needs optional credentials (`src/observability/`).
+- OpenTelemetry + OpenInference: print connected HTTP, application, agent, model, and tool traces as JSON lines to stdout (`src/observability/`).
 - pytest model checks: run fixed program-data scenarios with deterministic checks and explicit real-model cases (`test/integration/test_agent_evaluations.py`, `test/integration/test_recruiting_workflow.py`).
 
 ## Usage
@@ -34,8 +34,8 @@ cp .env.example .env
 Set `GOOGLE_CLOUD_PROJECT` in `.env`. Authenticate locally with
 `gcloud auth application-default login` using a project with Vertex AI access.
 The default model is `vertex_ai/gemini-3.5-flash-lite` in `global`.
-Langfuse keys are optional until its project is configured; keep credentials in
-`.env`. Then start one worker:
+Traces print to stdout by default without tracing credentials. Set
+`ROGER_TRACING_ENABLED=false` to disable them. Then start one worker:
 
 ```sh
 uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers 1

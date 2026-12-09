@@ -17,6 +17,12 @@ from dataclasses import (
 
 from src.memory.models import PROFILE
 from src.config.constants import RUNTIME
+from src.observability.constants import TRACE
+from src.observability import (
+    trace_span,
+    record_event,
+)
+from src.observability.tracing import trace_session_key
 from src.memory.models import (
     ChatMessage,
     PlayerProfile,
@@ -57,13 +63,25 @@ class SessionStore:
 
     def create_session(self) -> PlayerSession:
         """Create a server-issued unguessable session identifier."""
-        session: PlayerSession = PlayerSession(id=uuid.uuid4().hex)
-        self._sessions[session.id] = session
-        return session
+        with trace_span(TRACE.spans.SESSION_CREATE):
+            session: PlayerSession = PlayerSession(id=uuid.uuid4().hex)
+            self._sessions[session.id] = session
+            record_event(
+                TRACE.events.SESSION_CREATED,
+                {TRACE.attributes.SESSION: trace_session_key(session.id)},
+            )
+            return session
 
     def read_session(self, session_id: str) -> PlayerSession:
         """Return retained state or raise KeyError after a restart/unknown ID."""
-        return self._sessions[session_id]
+        try:
+            return self._sessions[session_id]
+        except KeyError:
+            record_event(
+                TRACE.events.SESSION_MISSING,
+                {TRACE.attributes.SESSION: trace_session_key(session_id)},
+            )
+            raise
 
     def update_profile(
         self,
@@ -71,38 +89,64 @@ class SessionStore:
         changes: dict[str, JsonValue],
     ) -> PlayerProfile:
         """Apply explicit fields atomically after validating the complete profile."""
-        session: PlayerSession = self.read_session(session_id)
-        values: dict[str, JsonValue] = session.profile.model_dump(
-            mode=RUNTIME.serialization.JSON.value
-        )
-        values.update(changes)
-        if PROFILE.fields.ANNUAL_BUDGET in changes:
-            values[PROFILE.fields.BUDGET_CONFIRMED] = True
-        if PROFILE.fields.STATES in changes:
-            values[PROFILE.fields.LOCATION_CONFIRMED] = True
-        profile: PlayerProfile = PlayerProfile.model_validate(values)
-        if (
-            session.profile.degree_level is not None
-            and profile.degree_level != session.profile.degree_level
-            and PROFILE.fields.CREDENTIAL not in changes
+        with trace_span(
+            TRACE.spans.PROFILE_UPDATE,
+            {TRACE.attributes.SESSION: trace_session_key(session_id)},
         ):
-            profile = profile.model_copy(update={PROFILE.fields.CREDENTIAL: None})
-        if session.assessments and profile != session.profile:
-            session.analysis_stale = True
-        session.profile = profile
-        return profile
+            session: PlayerSession = self.read_session(session_id)
+            previous_profile: PlayerProfile = session.profile
+            values: dict[str, JsonValue] = session.profile.model_dump(
+                mode=RUNTIME.serialization.JSON.value
+            )
+            values.update(changes)
+            if PROFILE.fields.ANNUAL_BUDGET in changes:
+                values[PROFILE.fields.BUDGET_CONFIRMED] = True
+            if PROFILE.fields.STATES in changes:
+                values[PROFILE.fields.LOCATION_CONFIRMED] = True
+            profile: PlayerProfile = PlayerProfile.model_validate(values)
+            if (
+                session.profile.degree_level is not None
+                and profile.degree_level != session.profile.degree_level
+                and PROFILE.fields.CREDENTIAL not in changes
+            ):
+                profile = profile.model_copy(update={PROFILE.fields.CREDENTIAL: None})
+            if session.assessments and profile != session.profile:
+                session.analysis_stale = True
+            session.profile = profile
+            changed_fields: list[str] = [
+                name
+                for name in PlayerProfile.model_fields
+                if getattr(previous_profile, name) != getattr(profile, name)
+            ]
+            record_event(
+                TRACE.events.PROFILE_UPDATED,
+                {
+                    TRACE.attributes.FIELDS: changed_fields,
+                    TRACE.attributes.ANALYSIS_STALE: session.analysis_stale,
+                },
+            )
+            if session.analysis_stale and changed_fields:
+                record_event(TRACE.events.ANALYSIS_STALE)
+            return profile
 
     @contextmanager
     def own_operation(self, session_id: str) -> Iterator[PlayerSession]:
         """Reject concurrent operations and release ownership under all outcomes."""
-        session: PlayerSession = self.read_session(session_id)
-        if session.busy:
-            raise SessionBusy("This session already has an active operation")
-        session.busy = True
-        try:
-            yield session
-        finally:
-            session.busy = False
+        with trace_span(
+            TRACE.spans.OPERATION,
+            {TRACE.attributes.SESSION: trace_session_key(session_id)},
+        ):
+            session: PlayerSession = self.read_session(session_id)
+            if session.busy:
+                record_event(TRACE.events.SESSION_BUSY)
+                raise SessionBusy("This session already has an active operation")
+            session.busy = True
+            record_event(TRACE.events.OPERATION_ACQUIRED)
+            try:
+                yield session
+            finally:
+                session.busy = False
+                record_event(TRACE.events.OPERATION_RELEASED)
 
     def save_shortlist_entry(
         self,
@@ -111,11 +155,24 @@ class SessionStore:
         notes: str,
     ) -> ShortlistEntry:
         """Upsert one explicitly selected program without creating duplicates."""
-        session: PlayerSession = self.read_session(session_id)
-        entry: ShortlistEntry = ShortlistEntry(program_id=program_id, notes=notes)
-        session.shortlist[program_id] = entry
-        return entry
+        with trace_span(
+            TRACE.spans.SHORTLIST_SAVE,
+            {TRACE.attributes.SESSION: trace_session_key(session_id)},
+        ):
+            session: PlayerSession = self.read_session(session_id)
+            entry: ShortlistEntry = ShortlistEntry(program_id=program_id, notes=notes)
+            session.shortlist[program_id] = entry
+            record_event(
+                TRACE.events.SHORTLIST_SAVED,
+                {TRACE.attributes.PROGRAM_COUNT: len(session.shortlist)},
+            )
+            return entry
 
     def remove_shortlist_entry(self, session_id: str, program_id: str) -> None:
         """Remove an existing selection; repeated removal is harmless."""
-        self.read_session(session_id).shortlist.pop(program_id, None)
+        with trace_span(
+            TRACE.spans.SHORTLIST_REMOVE,
+            {TRACE.attributes.SESSION: trace_session_key(session_id)},
+        ):
+            self.read_session(session_id).shortlist.pop(program_id, None)
+            record_event(TRACE.events.SHORTLIST_REMOVED)

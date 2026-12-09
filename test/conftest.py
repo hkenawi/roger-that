@@ -13,9 +13,14 @@ from src.recruiting_data.models import RecruitingDataset
 
 
 @pytest.fixture(autouse=True)
-def disable_default_external_trace_export() -> None:
+def disable_default_external_trace_export(
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+) -> None:
     """Keep fast tests offline; explicit model checks configure their own spans."""
     set_trace_processors([])
+    if request.node.get_closest_marker("model_eval") is None:
+        monkeypatch.setenv("ROGER_TRACING_ENABLED", "false")
 
 
 @pytest.fixture(scope="session")

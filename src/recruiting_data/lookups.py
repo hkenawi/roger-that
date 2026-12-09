@@ -13,6 +13,8 @@ from pydantic import (
 )
 
 from src.config.constants import RUNTIME
+from src.observability import trace_span
+from src.observability.constants import TRACE
 from src.memory.models import (
     PROFILE,
     PlayerProfile,
@@ -170,68 +172,78 @@ def find_matching_programs(
     offset: int = 0,
 ) -> ProgramSearch:
     """Find up to five eligible teams, or resolve a direct school-name lookup."""
-    if offset < 0:
-        raise ValueError("Offset must not be negative")
-    missing: list[str] = profile.list_missing_interview_fields()
-    if missing and not school_query:
-        return ProgramSearch(
-            programs=[],
-            total=0,
-            next_offset=None,
-            missing_fields=missing,
-        )
-    candidates: list[ProgramCandidate] = []
-    excluded: int = 0
-    unknown: int = 0
-    for program in sorted(
-        dataset.programs.values(),
-        key=lambda item: (item.college, item.team),
+    with trace_span(
+        TRACE.spans.FIND_PROGRAMS,
+        {
+            TRACE.attributes.OFFSET: offset,
+            TRACE.attributes.DIRECT_LOOKUP: bool(school_query),
+        },
     ):
-        if profile.team and program.team != profile.team:
-            continue
-        if school_query and school_query.casefold() not in program.college.casefold():
-            continue
-        if (
-            not school_query
-            and profile.divisions
-            and program.division not in profile.divisions
+        if offset < 0:
+            raise ValueError("Offset must not be negative")
+        missing: list[str] = profile.list_missing_interview_fields()
+        if missing and not school_query:
+            return ProgramSearch(
+                programs=[],
+                total=0,
+                next_offset=None,
+                missing_fields=missing,
+            )
+        candidates: list[ProgramCandidate] = []
+        excluded: int = 0
+        unknown: int = 0
+        for program in sorted(
+            dataset.programs.values(),
+            key=lambda item: (item.college, item.team),
         ):
-            continue
-        institutions: list[InstitutionComparison] = []
-        for institution_id in program.institution_ids:
-            comparison: InstitutionComparison = _compare_institution(
-                dataset,
-                profile,
-                institution_id,
-            )
-            excluded += bool(comparison.failures)
-            unknown += bool(comparison.unknowns)
-            if school_query or not (comparison.failures or comparison.unknowns):
-                institutions.append(comparison)
-        if institutions:
-            candidates.append(
-                ProgramCandidate(
-                    program_id=program.id,
-                    college=program.college,
-                    team=program.team,
-                    division=program.division,
-                    institutions=institutions,
-                    first_rating=program.first_rating,
-                    third_rating=program.third_rating,
-                    sixth_rating=program.sixth_rating,
-                    source_row=program.source.row,
+            if profile.team and program.team != profile.team:
+                continue
+            if (
+                school_query
+                and school_query.casefold() not in program.college.casefold()
+            ):
+                continue
+            if (
+                not school_query
+                and profile.divisions
+                and program.division not in profile.divisions
+            ):
+                continue
+            institutions: list[InstitutionComparison] = []
+            for institution_id in program.institution_ids:
+                comparison: InstitutionComparison = _compare_institution(
+                    dataset,
+                    profile,
+                    institution_id,
                 )
-            )
-    end: int = offset + RUNTIME.recommendation_limit
-    return ProgramSearch(
-        programs=candidates[offset:end],
-        total=len(candidates),
-        next_offset=end if end < len(candidates) else None,
-        missing_fields=[],
-        excluded_institutions=excluded,
-        unknown_institutions=unknown,
-        lookup_only=bool(school_query),
-    )
+                excluded += bool(comparison.failures)
+                unknown += bool(comparison.unknowns)
+                if school_query or not (comparison.failures or comparison.unknowns):
+                    institutions.append(comparison)
+            if institutions:
+                candidates.append(
+                    ProgramCandidate(
+                        program_id=program.id,
+                        college=program.college,
+                        team=program.team,
+                        division=program.division,
+                        institutions=institutions,
+                        first_rating=program.first_rating,
+                        third_rating=program.third_rating,
+                        sixth_rating=program.sixth_rating,
+                        source_row=program.source.row,
+                    )
+                )
+        end: int = offset + RUNTIME.recommendation_limit
+        return ProgramSearch(
+            programs=candidates[offset:end],
+            total=len(candidates),
+            next_offset=end if end < len(candidates) else None,
+            missing_fields=[],
+            excluded_institutions=excluded,
+            unknown_institutions=unknown,
+            lookup_only=bool(school_query),
+        )
 
 
 def compare_recruit_with_program(
@@ -242,53 +254,58 @@ def compare_recruit_with_program(
     discipline: ScoreDiscipline | str = SCORING.disciplines.BOTH,
 ) -> ProgramComparison:
     """Calculate costs and separate rating deltas without changing saved state."""
-    values: dict[str, JsonValue] = profile.model_dump(
-        mode=RUNTIME.serialization.JSON.value
-    )
-    values.update(overrides or {})
-    effective: PlayerProfile = PlayerProfile.model_validate(values)
-    program: ProgramRecord = dataset.programs[program_id]
-    players: list[PlayerRecord] = dataset.players_by_program.get(program_id, [])
-    doubles: list[float] = sorted(
-        player.doubles for player in players if player.doubles is not None
-    )
-    middle: int = len(doubles) // 2
-    median: float | None = None
-    if doubles:
-        median = (
-            doubles[middle]
-            if len(doubles) % 2
-            else (doubles[middle - 1] + doubles[middle]) / 2
+    with trace_span(TRACE.spans.COMPARE, {TRACE.attributes.TEMPORARY: bool(overrides)}):
+        values: dict[str, JsonValue] = profile.model_dump(
+            mode=RUNTIME.serialization.JSON.value
         )
-    singles: float | None = effective.singles_rating
+        values.update(overrides or {})
+        effective: PlayerProfile = PlayerProfile.model_validate(values)
+        program: ProgramRecord = dataset.programs[program_id]
+        players: list[PlayerRecord] = dataset.players_by_program.get(program_id, [])
+        doubles: list[float] = sorted(
+            player.doubles for player in players if player.doubles is not None
+        )
+        middle: int = len(doubles) // 2
+        median: float | None = None
+        if doubles:
+            median = (
+                doubles[middle]
+                if len(doubles) % 2
+                else (doubles[middle - 1] + doubles[middle]) / 2
+            )
+        singles: float | None = effective.singles_rating
 
-    def subtract_rating(left: float | None, right: float | None) -> float | None:
-        """Subtract known observations without fabricating missing values."""
-        return None if left is None or right is None else round(left - right, 2)
+        def subtract_rating(left: float | None, right: float | None) -> float | None:
+            """Subtract known observations without fabricating missing values."""
+            return None if left is None or right is None else round(left - right, 2)
 
-    return ProgramComparison(
-        program=program,
-        profile=effective,
-        temporary=bool(overrides),
-        opportunity=calculate_opportunity_score(effective, players, discipline),
-        institutions=[
-            _compare_institution(dataset, effective, member)
-            for member in program.institution_ids
-        ],
-        ratings=RatingComparison(
-            recruit_singles=singles,
-            recruit_doubles=effective.doubles_rating,
-            singles_minus_first=subtract_rating(singles, program.first_rating),
-            singles_minus_third=subtract_rating(singles, program.third_rating),
-            singles_minus_sixth=subtract_rating(singles, program.sixth_rating),
-            doubles_minus_roster_median=subtract_rating(
-                effective.doubles_rating, median
+        return ProgramComparison(
+            program=program,
+            profile=effective,
+            temporary=bool(overrides),
+            opportunity=calculate_opportunity_score(effective, players, discipline),
+            institutions=[
+                _compare_institution(dataset, effective, member)
+                for member in program.institution_ids
+            ],
+            ratings=RatingComparison(
+                recruit_singles=singles,
+                recruit_doubles=effective.doubles_rating,
+                singles_minus_first=subtract_rating(singles, program.first_rating),
+                singles_minus_third=subtract_rating(singles, program.third_rating),
+                singles_minus_sixth=subtract_rating(singles, program.sixth_rating),
+                doubles_minus_roster_median=subtract_rating(
+                    effective.doubles_rating, median
+                ),
+                roster_doubles_median=median,
+                generated_singles_count=sum(
+                    player.singles_generated for player in players
+                ),
+                generated_doubles_count=sum(
+                    player.doubles_generated for player in players
+                ),
             ),
-            roster_doubles_median=median,
-            generated_singles_count=sum(player.singles_generated for player in players),
-            generated_doubles_count=sum(player.doubles_generated for player in players),
-        ),
-    )
+        )
 
 
 def read_program_evidence(
@@ -297,55 +314,56 @@ def read_program_evidence(
     subject_query: str = "",
 ) -> dict[str, JsonValue]:
     """Read bounded school/roster/academic evidence with snapshot provenance."""
-    program: ProgramRecord = dataset.programs[program_id]
-    members: list[str] = program.institution_ids
-    subject: str = subject_query.casefold()
-    payload: dict[str, object] = {
-        "program": program.model_dump(mode=RUNTIME.serialization.JSON.value),
-        "institutions": [
-            dataset.colleges[key].model_dump(mode=RUNTIME.serialization.JSON.value)
-            for key in members
-        ],
-        "roster": [
-            player.model_dump(mode=RUNTIME.serialization.JSON.value)
-            for player in dataset.players_by_program.get(program_id, [])[:50]
-        ],
-        "coaches": [
-            coach.model_dump(mode=RUNTIME.serialization.JSON.value)
-            for coach in dataset.coaches
-            if program_id in coach.program_ids
-        ],
-        "subjects": [
-            major.model_dump(mode=RUNTIME.serialization.JSON.value)
-            for member in members
-            for major in dataset.majors_by_institution.get(member, [])
-            if not subject or subject in major.subject.casefold()
-        ][:40],
-        "academic_rankings": [
-            ranking.model_dump(mode=RUNTIME.serialization.JSON.value)
-            for ranking in dataset.academic_rankings
-            if (
-                ranking.institution_id in members
-                or (
-                    ranking.institution_id is None
-                    and ranking.college == program.college
+    with trace_span(TRACE.spans.READ_EVIDENCE):
+        program: ProgramRecord = dataset.programs[program_id]
+        members: list[str] = program.institution_ids
+        subject: str = subject_query.casefold()
+        payload: dict[str, object] = {
+            "program": program.model_dump(mode=RUNTIME.serialization.JSON.value),
+            "institutions": [
+                dataset.colleges[key].model_dump(mode=RUNTIME.serialization.JSON.value)
+                for key in members
+            ],
+            "roster": [
+                player.model_dump(mode=RUNTIME.serialization.JSON.value)
+                for player in dataset.players_by_program.get(program_id, [])[:50]
+            ],
+            "coaches": [
+                coach.model_dump(mode=RUNTIME.serialization.JSON.value)
+                for coach in dataset.coaches
+                if program_id in coach.program_ids
+            ],
+            "subjects": [
+                major.model_dump(mode=RUNTIME.serialization.JSON.value)
+                for member in members
+                for major in dataset.majors_by_institution.get(member, [])
+                if not subject or subject in major.subject.casefold()
+            ][:40],
+            "academic_rankings": [
+                ranking.model_dump(mode=RUNTIME.serialization.JSON.value)
+                for ranking in dataset.academic_rankings
+                if (
+                    ranking.institution_id in members
+                    or (
+                        ranking.institution_id is None
+                        and ranking.college == program.college
+                    )
                 )
-            )
-            and (not subject or subject in ranking.category.casefold())
-        ][:12],
-        "player_rankings": [
-            ranking.model_dump(mode=RUNTIME.serialization.JSON.value)
-            for ranking in dataset.player_rankings
-            if ranking.program_id == program_id
-        ],
-        "limitation": COMPARISON.limitation,
-        "academic_limitation": (
-            "Reported completions, mainly 2024–25, do not verify current offerings. "
-            "Rank bands, editions, campus, publisher, category and scope must stay "
-            "attached; hyperlinks identify reference sources, not inspected live pages. "
-            "GPA policy is not a numeric minimum. Senior labels are not departures."
-        ),
-        "header_definitions": dataset.metadata,
-    }
+                and (not subject or subject in ranking.category.casefold())
+            ][:12],
+            "player_rankings": [
+                ranking.model_dump(mode=RUNTIME.serialization.JSON.value)
+                for ranking in dataset.player_rankings
+                if ranking.program_id == program_id
+            ],
+            "limitation": COMPARISON.limitation,
+            "academic_limitation": (
+                "Reported completions, mainly 2024–25, do not verify current offerings. "
+                "Rank bands, editions, campus, publisher, category and scope must stay "
+                "attached; hyperlinks identify reference sources, not inspected live pages. "
+                "GPA policy is not a numeric minimum. Senior labels are not departures."
+            ),
+            "header_definitions": dataset.metadata,
+        }
 
-    return cast(dict[str, JsonValue], payload)
+        return cast(dict[str, JsonValue], payload)

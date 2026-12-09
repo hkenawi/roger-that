@@ -7,7 +7,6 @@ import asyncio
 import hashlib
 
 from pathlib import Path
-from langfuse import Langfuse
 from fastapi import (
     FastAPI,
     Request,
@@ -22,6 +21,8 @@ from fastapi.responses import (
 
 from src.api.routes import ROUTER
 from src.config.constants import RUNTIME
+from src.observability import LocalTracing
+from src.observability.constants import TRACE
 from src.api.models import ApplicationResources
 from src.observability import configure_tracing
 from src.agents.runner import RecruitingTurnRunner
@@ -30,6 +31,11 @@ from src.memory.store import (
     SessionBusy,
     SessionStore,
 )
+from src.observability import (
+    trace_span,
+    record_event,
+)
+from src.observability.http import HttpTraceMiddleware
 from src.agents.critic.agent import create_critic_agent
 from src.recruiting_data.models import RecruitingDataset
 from src.config import (
@@ -52,32 +58,47 @@ def create_application(
     @asynccontextmanager
     async def manage_lifecycle(application: FastAPI) -> AsyncIterator[None]:
         """Load process-owned data once and drain optional traces on shutdown."""
-        tracing_client: Langfuse | None = configure_tracing(configuration)
-        shared_data: RecruitingDataset = dataset or load_recruiting_data(
-            configuration.workbook_path,
-        )
-        turn_runner: RecruitingTurnRunner = runner or RecruitingTurnRunner(
-            create_generator_agent(configuration),
-            create_critic_agent(configuration),
-            fallback_critic=(
-                create_critic_agent(configuration, use_generator_model=True)
-                if configuration.critic_model_name != configuration.model_name
-                else None
-            ),
-            analysis_seconds=configuration.analysis_seconds,
-        )
-        application.state.resources = ApplicationResources(
-            shared_data,
-            SessionStore(),
-            turn_runner,
-        )
-        yield
-        if tracing_client is not None:
-            await asyncio.to_thread(tracing_client.flush)
+        tracing_client: LocalTracing | None = configure_tracing(configuration)
+        try:
+            with trace_span(TRACE.spans.STARTUP):
+                shared_data: RecruitingDataset = dataset or load_recruiting_data(
+                    configuration.workbook_path,
+                )
+                turn_runner: RecruitingTurnRunner = runner or RecruitingTurnRunner(
+                    create_generator_agent(configuration),
+                    create_critic_agent(configuration),
+                    fallback_critic=(
+                        create_critic_agent(configuration, use_generator_model=True)
+                        if configuration.critic_model_name != configuration.model_name
+                        else None
+                    ),
+                    analysis_seconds=configuration.analysis_seconds,
+                )
+                application.state.resources = ApplicationResources(
+                    shared_data,
+                    SessionStore(),
+                    turn_runner,
+                )
+                record_event(
+                    TRACE.events.DATA_READY,
+                    {
+                        TRACE.attributes.RECORD_COUNT: sum(shared_data.counts.values()),
+                        TRACE.attributes.PROGRAM_COUNT: len(shared_data.programs),
+                        TRACE.attributes.PLAYER_COUNT: len(shared_data.players),
+                    },
+                )
+                record_event(TRACE.events.READY)
+            yield
+        finally:
+            with trace_span(TRACE.spans.SHUTDOWN):
+                record_event(TRACE.events.STOPPING)
+            if tracing_client is not None:
+                await asyncio.to_thread(tracing_client.close)
 
     application: FastAPI = FastAPI(
         title=RUNTIME.application_name, lifespan=manage_lifecycle
     )
+    application.add_middleware(HttpTraceMiddleware)
     application.include_router(ROUTER)
 
     @application.exception_handler(KeyError)

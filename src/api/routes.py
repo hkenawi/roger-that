@@ -16,7 +16,13 @@ from src.agents.models import TurnOutcome
 from src.memory.models import ChatMessage
 from src.memory.store import PlayerSession
 from src.agents.generator.tools import TOOLS
+from src.observability.constants import TRACE
 from src.memory.models import AssessmentSnapshot
+from src.observability import (
+    trace_span,
+    record_event,
+)
+from src.observability.tracing import trace_session_key
 from src.recruiting_data.lookups import ProgramComparison
 from src.recruiting_data.lookups import compare_recruit_with_program
 from src.api.models import (
@@ -92,8 +98,14 @@ async def create_session(request: Request) -> SessionView:
 @ROUTER.get("/{session_id}", response_model=SessionView)
 async def restore_session(session_id: str, request: Request) -> SessionView:
     """Restore memory retained by this process, or report a lost session."""
-    resources: ApplicationResources = _read_resources(request)
-    return _create_session_view(resources, resources.store.read_session(session_id))
+    with trace_span(
+        TRACE.spans.SESSION_RESTORE,
+        {TRACE.attributes.SESSION: trace_session_key(session_id)},
+    ):
+        resources: ApplicationResources = _read_resources(request)
+        session: PlayerSession = resources.store.read_session(session_id)
+        record_event(TRACE.events.SESSION_RESTORED)
+        return _create_session_view(resources, session)
 
 
 @ROUTER.post("/{session_id}/chat", response_model=ChatResponse)

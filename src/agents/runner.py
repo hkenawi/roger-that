@@ -10,15 +10,17 @@ import time
 import asyncio
 import logging
 
-from opentelemetry import trace as telemetry
+from opentelemetry.trace import StatusCode
 from agents import (
     Agent,
-    trace,
     Runner,
+    RunConfig,
     RunResult,
 )
 
 from src.config.constants import RUNTIME
+from src.observability.constants import TRACE
+from src.observability.hooks import AgentTraceHooks
 from src.memory.store import (
     SessionStore,
     PlayerSession,
@@ -41,9 +43,13 @@ from src.recruiting_data.lookups import (
     ProgramSearch,
     find_matching_programs,
 )
+from src.observability.tracing import (
+    trace_span,
+    record_event,
+    trace_session_key,
+)
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
-TRACER: telemetry.Tracer = telemetry.get_tracer(__name__)
 
 
 class RecruitingTurnRunner:
@@ -124,17 +130,28 @@ class RecruitingTurnRunner:
                 message="The analysis could not complete. Please try again.",
                 review_status=RUNTIME.review.FAILED,
             )
-            with (
-                TRACER.start_as_current_span("roger.turn") as span,
-                trace(
-                    "Roger recruiting turn",
-                    group_id=session_id,
-                ),
-            ):
+            with trace_span(
+                TRACE.spans.TURN,
+                {
+                    TRACE.attributes.SESSION: trace_session_key(session_id),
+                },
+            ) as span:
+                record_event(
+                    TRACE.events.REQUEST_PREPARED,
+                    {
+                        TRACE.attributes.MESSAGE_COUNT: len(session.messages),
+                        TRACE.attributes.CHARACTER_COUNT: len(query),
+                    },
+                )
                 try:
                     async with asyncio.timeout(self.analysis_seconds):
                         outcome = await self._complete_turn(context, query, outcome)
                 except TimeoutError:
+                    span.set_status(StatusCode.ERROR)
+                    record_event(
+                        TRACE.events.TIMED_OUT,
+                        {TRACE.attributes.STAGE: outcome.last_stage.value},
+                    )
                     LOGGER.warning(
                         "Turn timed out stage=%s reviews=%d feedback_returns=%d tools=%d",
                         outcome.last_stage.value,
@@ -150,22 +167,34 @@ class RecruitingTurnRunner:
                     outcome.review_status = RUNTIME.review.TIMED_OUT
                     outcome.candidate = None
                 except Exception as error:
+                    span.set_status(StatusCode.ERROR)
+                    record_event(
+                        TRACE.events.FAILED,
+                        {TRACE.attributes.ERROR_TYPE: type(error).__name__},
+                    )
                     LOGGER.warning("Agent turn failed: %s", type(error).__name__)
                     outcome.candidate = None
                     outcome.review_status = RUNTIME.review.FAILED
-                span.set_attribute("roger.review_status", outcome.review_status.value)
-                span.set_attribute("roger.reviews", outcome.reviews)
-                span.set_attribute("roger.tool_calls", len(context.tool_calls))
-            outcome.tool_calls = context.tool_calls
-            session.activity.extend(context.tool_calls)
-            session.messages.append(
-                ChatMessage(
-                    role=RUNTIME.roles.ASSISTANT,
-                    content=outcome.message,
-                    tool_calls=list(context.tool_calls),
+                if outcome.review_status not in (
+                    RUNTIME.review.PASSED,
+                    RUNTIME.review.NOT_REQUIRED,
+                ):
+                    span.set_status(StatusCode.ERROR)
+                span.set_attribute(TRACE.attributes.REVISIONS, outcome.feedback_returns)
+                span.set_attribute(TRACE.attributes.STATUS, outcome.review_status.value)
+                span.set_attribute(TRACE.attributes.REVIEWS, outcome.reviews)
+                span.set_attribute(TRACE.attributes.TOOL_COUNT, len(context.tool_calls))
+                outcome.tool_calls = context.tool_calls
+                session.activity.extend(context.tool_calls)
+                session.messages.append(
+                    ChatMessage(
+                        role=RUNTIME.roles.ASSISTANT,
+                        content=outcome.message,
+                        tool_calls=list(context.tool_calls),
+                    )
                 )
-            )
-            return outcome
+                record_event(TRACE.events.RESPONSE_PUBLISHED)
+                return outcome
 
     async def _complete_turn(
         self,
@@ -178,12 +207,21 @@ class RecruitingTurnRunner:
         for iteration in range(RUNTIME.feedback_limit + 1):
             outcome.last_stage = RUNTIME.stages.GENERATING
             started: float = time.monotonic()
-            result: RunResult = await Runner.run(
-                self.generator,
-                session.history,
-                context=context,
-                max_turns=20,
-            )
+            with trace_span(
+                TRACE.spans.GENERATE, {TRACE.attributes.ITERATION: iteration + 1}
+            ):
+                result: RunResult = await Runner.run(
+                    self.generator,
+                    session.history,
+                    context=context,
+                    max_turns=20,
+                    hooks=AgentTraceHooks[RecruitingContext](),
+                    run_config=RunConfig(
+                        workflow_name=TRACE.generator_workflow,
+                        group_id=trace_session_key(context.session_id),
+                    ),
+                )
+                record_event(TRACE.events.CANDIDATE_GENERATED)
             LOGGER.info(
                 "Generator completed iteration=%d seconds=%.2f tools=%d",
                 iteration + 1,
@@ -192,16 +230,23 @@ class RecruitingTurnRunner:
             )
             outcome.last_stage = RUNTIME.stages.VALIDATING
             session.history = result.to_input_list()
-            candidate: AgentCandidate = AgentCandidate.model_validate(
-                result.final_output
-            )
-            feedback: str | None = self._validate_candidate(context, candidate)
+            with trace_span(TRACE.spans.VALIDATE):
+                candidate: AgentCandidate = AgentCandidate.model_validate(
+                    result.final_output
+                )
+                feedback: str | None = self._validate_candidate(context, candidate)
+                record_event(
+                    TRACE.events.CANDIDATE_VALIDATED
+                    if feedback is None
+                    else TRACE.events.CANDIDATE_REJECTED
+                )
             if feedback is None and (
                 candidate.kind == RUNTIME.answers.INTERVIEW
                 and not candidate.program_ids
             ):
                 outcome.message = candidate.message
                 outcome.candidate = candidate
+                record_event(TRACE.events.CRITIC_SKIPPED)
                 outcome.review_status = RUNTIME.review.NOT_REQUIRED
                 return outcome
             if feedback is None:
@@ -232,11 +277,32 @@ class RecruitingTurnRunner:
                     outcome.last_stage = RUNTIME.stages.REVIEWING
                     started = time.monotonic()
                     try:
-                        with TRACER.start_as_current_span("roger.review"):
+                        with trace_span(
+                            TRACE.spans.REVIEW,
+                            {
+                                TRACE.attributes.ITERATION: iteration + 1,
+                                TRACE.attributes.ACTOR: reviewer.name,
+                            },
+                        ):
+                            record_event(TRACE.events.CRITIC_STARTED)
+                            if reviewer is not self.critic:
+                                record_event(TRACE.events.CRITIC_FALLBACK)
                             review: RunResult = await Runner.run(
-                                reviewer, payload, max_turns=1
+                                reviewer,
+                                payload,
+                                max_turns=1,
+                                hooks=AgentTraceHooks[None](),
+                                run_config=RunConfig(
+                                    workflow_name=TRACE.critic_workflow,
+                                    group_id=trace_session_key(context.session_id),
+                                ),
                             )
-                        verdict = CriticVerdict.model_validate(review.final_output)
+                            verdict = CriticVerdict.model_validate(review.final_output)
+                            record_event(
+                                TRACE.events.CRITIC_PASSED
+                                if verdict.sufficient
+                                else TRACE.events.CRITIC_INSUFFICIENT
+                            )
                         outcome.reviews += 1
                         LOGGER.info(
                             "Reviewer completed iteration=%d seconds=%.2f sufficient=%s",
@@ -246,6 +312,10 @@ class RecruitingTurnRunner:
                         )
                         break
                     except Exception as error:
+                        record_event(
+                            TRACE.events.CRITIC_FAILED,
+                            {TRACE.attributes.ERROR_TYPE: type(error).__name__},
+                        )
                         LOGGER.warning("Reviewer unavailable: %s", type(error).__name__)
                 if verdict is None:
                     outcome.message = (
@@ -274,7 +344,9 @@ class RecruitingTurnRunner:
                     return outcome
                 feedback = verdict.feedback
             if iteration == RUNTIME.feedback_limit:
+                record_event(TRACE.events.REVISION_LIMIT)
                 break
+            record_event(TRACE.events.REVISION_REQUESTED)
             outcome.feedback_returns += 1
             session.history.append(
                 {

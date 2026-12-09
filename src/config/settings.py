@@ -61,5 +61,6 @@ def load_settings() -> ApplicationSettings:
         vertex_project=os.getenv(keys.PROJECT),
         vertex_location=os.getenv(keys.LOCATION, RUNTIME.default_location),
         analysis_seconds=seconds,
-        tracing_enabled=bool(os.getenv(keys.PUBLIC_KEY) and os.getenv(keys.SECRET_KEY)),
+        tracing_enabled=os.getenv(keys.TRACING_ENABLED, "true").lower()
+        not in ("false", "0", "off"),
     )

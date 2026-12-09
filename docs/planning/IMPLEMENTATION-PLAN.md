@@ -49,6 +49,44 @@ concept. Hosted tracing is additional only after Langfuse is configured and
 verified. Deployment, the student's handwritten DESIGN.md, and presentation
 remain required and owner-managed. No draft-copy or punctuation hook is claimed.
 
+### Local tracing update — December 9, 2026
+
+ADR 0031 supersedes hosted tracing acceptance criteria below. The application
+prints metadata-only OpenTelemetry spans to stdout with no Langfuse setup.
+Each JSON record includes trace/span/parent IDs, timestamps, attributes, status,
+and point events. Use the response's `x-trace-id` to locate a request. SDK spans
+cover actual agent, model, and tool work, including model token usage when the
+provider supplies it. Explicit hooks record observable decisions, never reasoning.
+
+The server observes a user's submission at request receipt; it does not measure
+the preceding browser click or network transit. `response.sent` records the final
+ASGI body send, not confirmation that the browser rendered it. Profile reads used
+in model instructions have an event; trivial internal getters have no extra span.
+
+| Boundary | Timed spans and point events |
+| --- | --- |
+| Process lifecycle | `application.startup`, `data.ready`, `application.ready`, `application.shutdown`, `application.stopping` |
+| Data loading | `data.load`, one `data.collection.load` per collection, row counts; errors include only error types |
+| HTTP | `HTTP METHOD /route/template`, `request.received`, `request.rejected`, `request.failed`, `response.started`, `response.sent`; method, template and status, including validation failures |
+| Sessions | `session.create`, `session.created`, `session.restore`, `session.restored`, `session.missing`; hashed session correlation |
+| Operation ownership | `session.operation`, `session.busy`, `session.operation.acquired`, `session.operation.released`, including cleanup on cancellation |
+| Profile and saved analysis | `profile.context.loaded` with missing field names, `profile.update`, `profile.updated` with changed field names, `analysis.stale` |
+| Shortlist | `shortlist.save`, `shortlist.saved`, `shortlist.remove`, `shortlist.removed`; current item counts |
+| Turn preparation | `roger.turn`, `request.prepared`; input character and conversation counts, final review status, reviews and tool count |
+| Generation and model | `roger.generate`, SDK agent/model spans, `model.requested`, `model.completed`, token usage when available, `candidate.generated` |
+| Tool selection and execution | `tool.selected` for each actual model-emitted call; SDK tool span, `tool.started`, `tool.completed`; handled validation/lookup errors set error status and `tool.failed` |
+| Recruiting operations | `programs.find`, `program.evidence`, `program.compare`, `opportunity.calculate`, `opportunity.calculated` or `opportunity.unavailable`; discipline, availability, algorithm version and reason counts |
+| Candidate validation | `roger.validate`, `candidate.validated` or `candidate.rejected` before critic evaluation |
+| Review and revisions | `roger.review`, `critic.started`, `critic.passed`, `critic.insufficient`, `critic.skipped`, `critic.failed`, `critic.fallback`, `revision.requested`, `revision.limit_reached` |
+| Turn completion and failure | `response.published` after saving the visible answer, `turn.timed_out` with actual stage, `operation.cancelled`, `operation.failed` with error type |
+
+Tool completion indicates the SDK call returned; `roger.tool_succeeded` and error
+status distinguish a handled tool failure. The critic is skipped for clarification
+questions. Retries and revisions share the request trace, as do fallback reviews.
+Raw messages, profile values, tool payloads, notes, critic feedback, exception text,
+and credentials are excluded from stdout. Trace batches may appear slightly after
+the corresponding operation. Abrupt shutdown may lose buffered telemetry.
+
 ## 1. Application description
 
 Roger is a conversational college-tennis recruiting adviser for freshman and

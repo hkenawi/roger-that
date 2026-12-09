@@ -22,6 +22,8 @@ from pydantic import (
     BaseModel,
     JsonValue,
 )
+from opentelemetry.trace import StatusCode
+from opentelemetry import trace as telemetry
 from agents import (
     FunctionTool,
     function_tool,
@@ -29,6 +31,8 @@ from agents import (
 )
 
 from src.config.constants import RUNTIME
+from src.observability.constants import TRACE
+from src.observability.tracing import record_event
 from src.memory.store import (
     SessionStore,
     PlayerSession,
@@ -101,10 +105,18 @@ def _record_operation(
         result = operation()
     except (KeyError, ValueError) as error:
         succeeded = False
+        telemetry.get_current_span().set_status(StatusCode.ERROR)
+        record_event(
+            TRACE.events.TOOL_FAILED,
+            {TRACE.attributes.ERROR_TYPE: type(error).__name__},
+        )
         result = {
             "error": str(error),
             "action": "Check the supplied fields or program ID",
         }
+    telemetry.get_current_span().set_attribute(
+        TRACE.attributes.TOOL_SUCCEEDED, succeeded
+    )
     context.tool_calls.append(
         ToolCallRecord(
             name=name,

@@ -10,9 +10,9 @@ dependencies = [
     "openpyxl>=3.1",
     "openai-agents[litellm]",
     "litellm[google]",
-    "langfuse",
     "openinference-instrumentation-openai-agents",
     "opentelemetry-api",
+    "opentelemetry-sdk>=1.0",
     "python-dotenv>=1.0",
 ]
 
