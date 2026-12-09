@@ -4,43 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Roger · Find your next court</title>
+  <title>Roger · College tennis recruiting</title>
   <link rel="stylesheet" href="/styles.css">
   <script defer src="/app.js"></script>
 </head>
 <body>
   <header class="masthead">
-    <a class="wordmark" href="/" aria-label="Roger home"><span class="ball" aria-hidden="true">◒</span> roger<span class="dot">.</span></a>
-    <span class="eyebrow">YOUR NEXT COURT STARTS HERE</span>
-    <button id="new-session" class="quiet">New session</button>
+    <a class="wordmark" href="/" aria-label="Roger home"><span class="ball" aria-hidden="true"></span>roger<span class="dot">.</span></a>
+    <span class="app-label">College tennis recruiting</span>
+    <nav aria-label="Session controls">
+      <button data-ui-control id="open-shortlist" class="secondary" aria-haspopup="dialog">Shortlist (0)</button>
+      <button id="new-session" class="quiet">New session</button>
+    </nav>
   </header>
   <main>
-    <section class="intro">
-      <p class="eyebrow">COLLEGE TENNIS, WITH A PLAN</p>
-      <h1>Find a program.<br><em>Make your next move.</em></h1>
-      <p>Talk through your goals. Explore your options. Compare your fit.</p>
-      <p class="snapshot"><span class="status-dot"></span> Program data · Fees 2024–25 · Team benchmarks September 2026</p>
-    </section>
     <div id="notice" role="status" aria-live="polite" hidden></div>
     <div class="workspace">
-      <section class="conversation panel" aria-labelledby="chat-title">
-        <div class="panel-heading"><h2 id="chat-title">Let's talk tennis</h2><span id="working" hidden>Working…</span></div>
-        <div id="messages" role="log" aria-live="polite"></div>
-        <div id="suggestions" class="suggestions">
-          <button data-query="Help me find college tennis programs that fit my goals.">Find my fit ↗</button>
-          <button data-query="Tell me about Baylor University's men's tennis program.">Explore a school ↗</button>
-        </div>
-        <form id="chat-form">
-          <label class="sr-only" for="query">Message Roger</label>
-          <textarea id="query" rows="2" placeholder="Tell Roger what you're looking for…" maxlength="12000" required></textarea>
-          <button id="send" class="primary" type="submit">Send ↗</button>
-        </form>
-        <p class="fine-print">Up to 120 seconds per analysis. This session resets if the backend restarts.</p>
-      </section>
       <aside class="panel profile-panel">
-        <div class="panel-heading"><h2>Your profile</h2><span class="pill">SESSION ONLY</span></div>
-        <p class="muted">Your goals set the direction. Edit them anytime.</p>
-        <form id="profile-form">
+        <div class="panel-heading"><h2>Your profile</h2><button id="edit-profile" class="quiet" aria-expanded="false" aria-controls="profile-form">Edit profile</button></div>
+        <p id="profile-prompt" class="muted">Set your profile to get started.</p>
+        <dl id="profile-summary"></dl>
+        <form id="profile-form" hidden>
           <label>Name<input name="name" autocomplete="given-name"></label>
           <div class="form-row">
             <label>Recruiting path<select name="recruiting_path"><option value="Freshman">Freshman</option><option value="Transfer">Transfer</option></select></label>
@@ -58,15 +42,34 @@
         </form>
         <div id="reanalysis" hidden><p>Your profile changed. Update the analysis?</p><button id="reanalyze" class="secondary">Update analysis ↗</button></div>
       </aside>
-    </div>
-    <section id="program-section" hidden>
-      <div class="section-heading"><div><p class="eyebrow">A CLOSER LOOK</p><h2>Your program evidence</h2></div><span class="muted">School and team data</span></div>
-      <div id="programs" class="program-grid"></div>
-    </section>
-    <div class="lower-grid">
-      <section class="panel" aria-labelledby="shortlist-title"><div class="panel-heading"><h2 id="shortlist-title">Your shortlist</h2><span id="shortlist-count" class="pill">0 SAVED</span></div><div id="shortlist"></div></section>
+      <div class="main-column">
+        <section class="conversation panel" aria-labelledby="chat-title">
+          <div class="panel-heading"><h2 id="chat-title">Recruiting</h2><a id="view-schools" class="results-link" href="#program-section" hidden>View schools</a><span id="working" hidden>Working…</span></div>
+          <div id="messages" role="log" aria-live="polite"></div>
+          <div id="suggestions" class="suggestions">
+            <button data-query="Help me find college tennis programs that fit my goals.">Find matching schools</button>
+            <button data-prefill="Tell me about ">Explore a school</button>
+            <button data-prefill="Assess my athletic fit at ">Assess my fit</button>
+          </div>
+          <form id="chat-form">
+            <label class="sr-only" for="query">Message Roger</label>
+            <textarea id="query" rows="2" placeholder="Ask about schools, costs, or your athletic fit…" maxlength="12000" required></textarea>
+            <button id="send" class="primary" type="submit">Send</button>
+          </form>
+          <p class="fine-print">Up to 120 seconds per analysis. This session resets if the backend restarts.</p>
+        </section>
+
+      <section id="program-section" hidden>
+        <div class="section-heading"><h2>Schools</h2><span class="muted">Your latest results</span></div>
+        <div id="programs" class="program-grid"></div>
+      </section>
+      </div>
     </div>
   </main>
-  <footer><span class="wordmark">roger.</span><span>A little clarity for your next chapter.</span><span>Class project · Session memory only</span></footer>
+  <dialog id="shortlist-drawer" aria-labelledby="shortlist-title">
+    <div class="panel-heading"><h2 id="shortlist-title">Your shortlist</h2><button data-ui-control id="close-shortlist" class="quiet" autofocus>Close shortlist</button></div>
+    <p id="shortlist-count" class="pill">0 SAVED</p>
+    <div id="shortlist"></div>
+  </dialog>
 </body>
 </html>

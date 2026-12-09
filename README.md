@@ -41,8 +41,9 @@ Traces print to stdout by default without tracing credentials. Set
 uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers 1
 ```
 
-Open [localhost:8000](http://localhost:8000). Chat or edit **Your profile**, save
-programs, and add your own notes. Expand **Tool call** rows inside the conversation for completed
+Open [localhost:8000](http://localhost:8000). Use **Edit profile** in the left
+panel, ask questions in chat, and save schools. Open **Shortlist** in the header
+to review saved schools and edit notes. Expand **Tool call** rows beneath answers for completed
 tool inputs/results. The browser tab restores its session after refresh while
 the backend retains it. Fees mean annual tuition and required fees for 2024–25;
 food/housing is separate. Saving a blank budget means no ceiling; blank states

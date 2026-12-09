@@ -22,9 +22,9 @@ function notice(message = "", error = false) {
 }
 function setBusy(busy) {
   state.busy = busy;
-  document.querySelectorAll("button, input, select, textarea").forEach(node => {node.disabled = busy;});
+  document.querySelectorAll("button, input, select, textarea").forEach(node => {if (!node.hasAttribute("data-ui-control")) node.disabled = busy;});
   $("#working").hidden = !busy;
-  $("#send").textContent = busy ? "Working…" : "Send ↗";
+  $("#send").textContent = busy ? "Working…" : "Send";
 }
 async function request(path, method = "GET", body) {
   const response = await fetch(path, {
@@ -56,14 +56,6 @@ function renderMessages() {
   if (state.pendingMessage !== null) displayed.push({role: "user", content: state.pendingMessage});
   if (state.busy && state.pendingMessage !== null) displayed.push({role: "assistant", content: "Roger is working…"});
   displayed.forEach(message => {
-    if (message.role === "assistant") {
-      for (const call of message.tool_calls || []) {
-        const item = element("details", "tool-call");
-        item.append(element("summary", "", `Tool call · ${call.name} · ${call.duration_ms} ms${call.succeeded ? "" : " · error"}`));
-        item.append(element("pre", "", JSON.stringify({arguments: call.arguments, result: call.result}, null, 2)));
-        container.append(item);
-      }
-    }
     const node = element("div", `message ${message.role}`);
     node.append(element("span", "speaker", message.role === "user" ? "YOU" : "ROGER"));
     // Minimal bold rendering with text nodes; no HTML interpretation.
@@ -72,6 +64,15 @@ function renderMessages() {
         ? element("strong", "", part.slice(2, -2)) : document.createTextNode(part));
     });
     container.append(node);
+    if (message.role === "assistant") {
+      for (const call of message.tool_calls || []) {
+        const item = element("details", "tool-call");
+        item.append(element("summary", "", `Tool call · ${call.name} · ${call.duration_ms} ms${call.succeeded ? "" : " · error"}`));
+        item.append(element("pre", "", JSON.stringify({arguments: call.arguments, result: call.result}, null, 2)));
+        container.append(item);
+      }
+    }
+
   });
   container.scrollTop = container.scrollHeight;
 }
@@ -84,18 +85,36 @@ function renderProfile() {
     else field.value = value === null ? "" : value;
   });
   $("#reanalysis").hidden = !state.session.analysis_stale;
+  const profile = state.session.profile;
+  const summary = $("#profile-summary");
+  summary.replaceChildren();
+  const fields = [
+    ["Recruit", [profile.name, profile.recruiting_path, profile.team ? `${profile.team}'s tennis` : null].filter(Boolean).join(" · ")],
+    ["Arrival", profile.arrival_season],
+    ["UTR", [profile.singles_rating !== null ? `Singles ${profile.singles_rating}` : null, profile.doubles_rating !== null ? `Doubles ${profile.doubles_rating}` : null].filter(Boolean).join(" · ")],
+    ["Academics", [profile.degree_level, profile.major].filter(Boolean).join(" · ")],
+    ["Location", profile.states.length ? `${profile.states.join(", ")} (${profile.location_strength})` : "Any location"],
+    ["Annual fees budget", profile.annual_budget === null ? "No ceiling set" : money.format(profile.annual_budget)],
+  ];
+  fields.forEach(([label, value]) => {
+    const row = element("div");
+    row.append(element("dt", "", label), element("dd", "", value || "Not set"));
+    summary.append(row);
+  });
+  $("#profile-prompt").textContent = profile.team ? "Edit your preferences at any time." : "Set your profile to get started.";
 }
 function renderPrograms() {
   const container = $("#programs");
   container.replaceChildren();
   $("#program-section").hidden = state.session.programs.length === 0;
+  $("#view-schools").hidden = state.session.programs.length === 0;
+  $("#view-schools").textContent = `View schools (${state.session.programs.length})`;
   state.session.programs.forEach(comparison => {
     const program = comparison.program;
     const card = element("article", "program-card");
     card.append(element("span", "badge", `${program.team.toUpperCase()} · ${program.division}`));
     card.append(element("h3", "", program.college));
     if (comparison.temporary) card.append(element("p", "badge", "TEMPORARY COMPARISON · PROFILE UNCHANGED"));
-    card.append(element("p", "muted", "Team benchmarks: September 2026 · Test ratings"));
     comparison.institutions.forEach(member => {
       const section = element("div", "institution");
       section.append(element("p", "", member.institution.campus || `${member.institution.city || "Unknown city"}, ${member.institution.state || "Unknown state"}`));
@@ -105,27 +124,31 @@ function renderPrograms() {
       if (member.cost.budget !== null) section.append(element("p", "", `Budget check: ${member.cost.status} · Remaining: ${formatAmount(member.cost.budget_remaining)}`));
       if (member.failures.length || member.unknowns.length) section.append(element("p", "muted", [...member.failures, ...member.unknowns].join(". ")));
       if (member.matching_subjects.length) section.append(element("p", "muted", member.matching_subjects.slice(0, 3).map(subject => `${subject.subject} · ${subject.credential}`).join("; ") + " (reported completions)"));
-      section.append(element("p", "muted", `Source: ${member.institution.source.sheet}, row ${member.institution.source.row}`));
       card.append(section);
     });
-    const ratings = comparison.ratings;
-    const delta = value => value === null ? "unknown" : (value > 0 ? "+" : "") + value.toFixed(2);
-    card.append(element("p", "muted", `Singles vs No. 1 / 3 / 6 benchmarks: ${delta(ratings.singles_minus_first)} / ${delta(ratings.singles_minus_third)} / ${delta(ratings.singles_minus_sixth)}. Doubles vs roster median: ${delta(ratings.doubles_minus_roster_median)}.`));
-    card.append(element("p", "muted", "No match histories or confirmed future roster changes. These differences do not predict lineup places."));
     const opportunity = comparison.opportunity;
     const score = element("section", "score-block");
     score.append(element("h4", "", "Recruiting opportunity score"));
     score.append(element("p", "cost", opportunity.score === null ? "Unavailable" : `${opportunity.score.toFixed(1)} / 100`));
     score.append(element("p", "muted", `${opportunity.discipline === "both" ? "Combined singles + doubles" : opportunity.discipline} · Athletic fit score, not probability`));
+    const gaps = opportunity.components.filter(component => component.rating_gap !== null).map(component => `${component.discipline}: ${component.rating_gap >= 0 ? "+" : ""}${component.rating_gap.toFixed(2)} UTR vs returning-roster benchmark`);
+    if (gaps.length) score.append(element("p", "muted", gaps.join(" · ")));
+    score.append(element("p", "muted", `${opportunity.senior_count} of ${opportunity.roster_count} listed players are seniors. ${opportunity.assumption}`));
+    const details = element("details", "score-details");
+    details.append(element("summary", "", "Score calculation and team benchmarks"));
+    const ratings = comparison.ratings;
+    const delta = value => value === null ? "unknown" : (value > 0 ? "+" : "") + value.toFixed(2);
+    details.append(element("p", "muted", `Singles vs No. 1 / 3 / 6 benchmarks: ${delta(ratings.singles_minus_first)} / ${delta(ratings.singles_minus_third)} / ${delta(ratings.singles_minus_sixth)}. Doubles vs roster median: ${delta(ratings.doubles_minus_roster_median)}.`));
+    details.append(element("p", "muted", "No match histories or confirmed future roster changes. These differences do not predict lineup places."));
     const number = value => value === null ? "unknown" : value.toFixed(2);
     opportunity.components.forEach(component => {
-      score.append(element("p", "muted", `${component.discipline}: your UTR ${number(component.recruit_rating)}; returning-roster lower quartile ${number(component.benchmark)}; gap ${number(component.rating_gap)}; rating score ${number(component.rating_score)} / 100. Based on ${component.returning_rating_count} ratings (${component.generated_returning_ratings} explicitly generated; ${component.missing_returning_ratings} missing).`));
+      details.append(element("p", "muted", `${component.discipline}: your UTR ${number(component.recruit_rating)}; returning-roster lower quartile ${number(component.benchmark)}; gap ${number(component.rating_gap)}; rating score ${number(component.rating_score)} / 100. Based on ${component.returning_rating_count} ratings (${component.generated_returning_ratings} explicitly generated; ${component.missing_returning_ratings} missing).`));
     });
-    if (opportunity.discipline === "both" && opportunity.rating_score !== null) score.append(element("p", "muted", `Equal average of singles and doubles rating scores: ${number(opportunity.rating_score)} / 100.`));
-    score.append(element("p", "muted", `${opportunity.senior_count} of ${opportunity.roster_count} players listed as seniors; turnover adjustment +${number(opportunity.senior_bonus)} points, applied once. ${opportunity.unknown_senior_status_count} unknown senior statuses are retained in the comparison.`));
-    score.append(element("p", "muted", opportunity.assumption));
-    if (opportunity.unavailable_reasons.length) score.append(element("p", "muted", opportunity.unavailable_reasons.join(". ")));
-    score.append(element("p", "muted", opportunity.limitation));
+    if (opportunity.discipline === "both" && opportunity.rating_score !== null) details.append(element("p", "muted", `Equal average of singles and doubles rating scores: ${number(opportunity.rating_score)} / 100.`));
+    details.append(element("p", "muted", `${opportunity.senior_count} of ${opportunity.roster_count} players listed as seniors; turnover adjustment +${number(opportunity.senior_bonus)} points, applied once. ${opportunity.unknown_senior_status_count} unknown senior statuses are retained in the comparison.`));
+    if (opportunity.unavailable_reasons.length) details.append(element("p", "muted", opportunity.unavailable_reasons.join(". ")));
+    details.append(element("p", "muted", opportunity.limitation));
+    score.append(details);
     card.append(score);
     const button = element("button", "secondary", state.session.shortlist.some(entry => entry.program_id === program.id) ? "Saved to shortlist ✓" : "Save to shortlist +");
     button.addEventListener("click", () => {
@@ -135,13 +158,20 @@ function renderPrograms() {
       }
       mutate(`/shortlist/${program.id}`, "PUT", {notes: ""});
     });
-    card.append(button);
+    const actions = element("div", "button-row");
+    const explore = element("button", "quiet", "Explore");
+    explore.addEventListener("click", () => sendMessage(`Tell me about ${program.college}'s ${program.team.toLowerCase()}'s tennis program and academics.`));
+    const assess = element("button", "quiet", "Assess fit");
+    assess.addEventListener("click", () => sendMessage(`Assess my singles and doubles athletic fit at ${program.college}'s ${program.team.toLowerCase()}'s tennis program using my saved profile.`));
+    actions.append(explore, assess, button);
+    card.append(actions);
     container.append(card);
   });
 }
 function renderShortlist() {
   const container = $("#shortlist");
   container.replaceChildren();
+  $("#open-shortlist").textContent = `Shortlist (${state.session.shortlist.length})`;
   $("#shortlist-count").textContent = `${state.session.shortlist.length} SAVED`;
   if (!state.session.shortlist.length) container.append(element("p", "empty", "Save the programs you'd like to explore further."));
   state.session.shortlist.forEach(entry => {
@@ -160,7 +190,12 @@ function renderShortlist() {
     save.addEventListener("click", () => mutate(`/shortlist/${entry.program_id}`, "PUT", {notes: notes.value}));
     const remove = element("button", "quiet", "Remove");
     remove.addEventListener("click", () => mutate(`/shortlist/${entry.program_id}`, "DELETE"));
-    buttons.append(save, remove);
+    const explore = element("button", "quiet", "Explore school");
+    explore.addEventListener("click", () => {
+      $("#shortlist-drawer").close();
+      sendMessage(`Tell me about ${entry.college}'s ${entry.team.toLowerCase()}'s tennis program.`);
+    });
+    buttons.append(explore, save, remove);
     card.append(buttons);
     container.append(card);
   });
@@ -223,7 +258,12 @@ $("#profile-form").addEventListener("submit", event => {
     if (["states", "residency_state"].includes(field.name) && value) value = Array.isArray(value) ? value.map(item => item.toUpperCase()) : value.toUpperCase();
     if (["annual_budget", "states"].includes(field.name) || JSON.stringify(value) !== JSON.stringify(state.session.profile[field.name])) changes[field.name] = value;
   });
-  mutate("/profile", "PATCH", {changes}, "Profile saved.");
+  mutate("/profile", "PATCH", {changes}, "Profile saved.").then(saved => {
+    if (saved) {
+      $("#profile-form").hidden = true;
+      $("#edit-profile").setAttribute("aria-expanded", "false");
+    }
+  });
 });
 $("#new-session").addEventListener("click", async () => {
   if (state.busy || !confirm("Start a fresh session? Your current tab will switch to an empty profile and conversation.")) return;
@@ -231,6 +271,18 @@ $("#new-session").addEventListener("click", async () => {
   try {state.pendingMessage = null; state.session = await request("/api/sessions", "POST"); storeSessionId(state.session.id); render(); notice("New session ready.");}
   catch (error) {notice(error.message, true);} finally {setBusy(false);}
 });
+$("#edit-profile").addEventListener("click", () => {
+  const form = $("#profile-form");
+  form.hidden = !form.hidden;
+  $("#edit-profile").setAttribute("aria-expanded", String(!form.hidden));
+  if (!form.hidden) form.elements.namedItem("name").focus();
+});
+$("#open-shortlist").addEventListener("click", () => $("#shortlist-drawer").showModal());
+$("#close-shortlist").addEventListener("click", () => $("#shortlist-drawer").close());
+document.querySelectorAll("[data-prefill]").forEach(button => button.addEventListener("click", () => {
+  $("#query").value = button.dataset.prefill;
+  $("#query").focus();
+}));
 async function initialize() {
   setBusy(true);
   try {

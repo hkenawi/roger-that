@@ -137,13 +137,17 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     page.set_viewport_size({"width": 1440, "height": 1100})
     page.goto(journey_url)
     page.wait_for_function("!document.querySelector('#send').disabled")
-    page.get_by_text("set your profile", exact=False).wait_for()
+    page.locator("#messages").get_by_text("set your profile", exact=False).wait_for()
     assert "workbook" not in page.locator("body").inner_text().lower()
     assert page.locator("#draft-introduction, #draft-form").count() == 0
     assert (
         page.get_by_role("button", name="Draft coach introduction", exact=True).count()
         == 0
     )
+    page.get_by_role("button", name="Explore a school", exact=True).click()
+    assert page.locator("#query").input_value() == "Tell me about "
+    page.get_by_role("button", name="Assess my fit", exact=True).click()
+    assert page.locator("#query").input_value() == "Assess my athletic fit at "
     page.locator("#query").fill("Help me find schools")
     pending: list[Route] = []
     page.route("**/chat", lambda route: pending.append(route))
@@ -159,6 +163,9 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     page.unroute("**/chat")
     page.get_by_text("What are your singles and doubles goals?", exact=False).wait_for()
     page.screenshot(path="/private/tmp/roger-desktop.png")
+    assert page.get_by_role("heading", name="Recruiting", exact=True).is_visible()
+    assert "YOUR NEXT COURT STARTS HERE" not in page.locator("body").inner_text()
+    page.get_by_role("button", name="Edit profile", exact=True).click()
     form: Locator = page.locator("#profile-form")
     for field in (
         "singles_goal",
@@ -202,6 +209,12 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     )
     page.locator("#send").click()
     page.get_by_role("heading", name="Baylor University", exact=True).wait_for()
+    page.get_by_role("link", name="View schools (1)", exact=True).click()
+    score_details: Locator = page.locator("#programs .score-details")
+    assert not score_details.evaluate("node => node.open")
+    score_details.locator("summary").click()
+    assert score_details.evaluate("node => node.open")
+    score_details.locator("summary").click()
     assert "workbook" not in page.locator("body").inner_text().lower()
     page.locator("#programs").get_by_text(
         "Recruiting opportunity score", exact=True
@@ -210,10 +223,12 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         "All listed seniors are assumed to leave", exact=False
     ).wait_for(timeout=1500)
     page.get_by_role("button", name="Save to shortlist +").click()
+    page.get_by_role("button", name="Shortlist (1)", exact=True).click()
     page.get_by_text("1 SAVED", exact=True).wait_for()
     page.locator("#shortlist textarea").fill("Ask about Computer Science")
     page.get_by_role("button", name="Save notes", exact=True).click()
     page.wait_for_function("!document.querySelector('#send').disabled")
+    page.get_by_role("button", name="Close shortlist", exact=True).click()
     page.get_by_role("button", name="Saved to shortlist ✓", exact=True).click()
     page.wait_for_function("!document.querySelector('#send').disabled")
     assert (
@@ -236,9 +251,14 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         == "Ask about Computer Science"
     )
     assert form.locator('[name="name"]').input_value() == "Jordan"
+    page.get_by_role("button", name="Shortlist (1)", exact=True).click()
+    assert page.locator("#shortlist textarea").is_visible()
+    page.get_by_role("button", name="Close shortlist", exact=True).click()
     assert page.locator("#messages .tool-call").count() == 4
     page.locator("#messages .tool-call summary").first.click()
     page.locator("#messages .tool-call pre").first.wait_for()
+    page.evaluate("window.scrollTo(0, 0)")
+    page.screenshot(path="/private/tmp/roger-updated-desktop.png", full_page=True)
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.screenshot(path="/private/tmp/roger-mobile.png")
