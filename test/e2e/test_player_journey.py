@@ -63,6 +63,7 @@ def journey_url(dataset: RecruitingDataset) -> Iterator[str]:
                 {
                     "changes": [
                         {"field": "singles_goal", "value": "compete"},
+                        {"field": "degree_level", "value": "Undergraduate"},
                         {"field": "athletic_priority", "value": "both"},
                         {"field": "doubles_goal", "value": "undecided"},
                     ]
@@ -184,6 +185,7 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         "tennis_background",
         "additional_notes",
         "credential",
+        "degree_level",
         "major_strength",
         "budget_confirmed",
         "location_confirmed",
@@ -203,7 +205,6 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         form.locator(f'[name="{key}"]').fill(value)
     for key, value in {
         "team": "Men",
-        "degree_level": "Undergraduate",
     }.items():
         form.locator(f'[name="{key}"]').select_option(value)
     page.get_by_role("button", name="Save profile", exact=True).click()
@@ -215,7 +216,7 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         "now I know your preferences", exact=False
     ).wait_for()
     page.locator("#query").fill(
-        "Find programs in Texas. My singles goal is to compete; my doubles goal is undecided."
+        "Find undergraduate programs in Texas. My singles goal is to compete; my doubles goal is undecided."
     )
     page.locator("#send").click()
     page.get_by_role("heading", name="Baylor University", exact=True).wait_for()
@@ -271,6 +272,7 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     page.get_by_role("button", name="Shortlist (1)", exact=True).click()
     assert page.locator("#shortlist textarea").is_visible()
     page.get_by_role("button", name="Close shortlist", exact=True).click()
+    assert "Undergraduate" not in page.locator("#profile-summary").inner_text()
     assert page.locator("#messages .tool-call").count() == 4
     page.locator("#messages .tool-call summary").first.click()
     page.locator("#messages .tool-call pre").first.wait_for()
