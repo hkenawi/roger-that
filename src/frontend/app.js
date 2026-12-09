@@ -173,11 +173,30 @@ function renderShortlist() {
   container.replaceChildren();
   $("#open-shortlist").textContent = `Shortlist (${state.session.shortlist.length})`;
   $("#shortlist-count").textContent = `${state.session.shortlist.length} SAVED`;
-  if (!state.session.shortlist.length) container.append(element("p", "empty", "Save the programs you'd like to explore further."));
+  if (!state.session.shortlist.length) container.append(element("p", "empty", "Recommended schools will appear here automatically. You can also save schools individually."));
   state.session.shortlist.forEach(entry => {
     const card = element("div", "shortlist-item");
     card.append(element("h3", "", entry.college));
     card.append(element("span", "muted", `${entry.team}'s program`));
+    const details = entry.details;
+    const facts = element("dl", "shortlist-facts");
+    const average = (value, count) => value === null ? "Not available" : `${value.toFixed(2)} (${count} players)`;
+    const rows = [
+      ["Coach", details.coach_names.length ? details.coach_names.join(", ") : "Not available"],
+      ["Average singles UTR", average(details.average_singles_utr, details.singles_rating_count)],
+      ["Average doubles UTR", average(details.average_doubles_utr, details.doubles_rating_count)],
+      ["Seniors graduating (assumed)", String(details.opportunity.senior_count)],
+      ["Your playing score", details.opportunity.score === null ? "Unavailable" : `${details.opportunity.score.toFixed(1)} / 100`],
+    ];
+    rows.forEach(([label, value]) => {
+      const row = element("div");
+      row.append(element("dt", "", label), element("dd", "", value));
+      facts.append(row);
+    });
+    card.append(facts);
+    card.append(element("p", "muted", "Averages use available ratings across the whole team. Playing score uses your current profile and combines singles and doubles; it is not a probability."));
+    card.append(element("p", "muted", details.opportunity.assumption));
+    if (details.opportunity.score === null) card.append(element("p", "muted", details.opportunity.unavailable_reasons.join(". ")));
     const notes = element("textarea");
     notes.value = entry.notes;
     notes.rows = 2;

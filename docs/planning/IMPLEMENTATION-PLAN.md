@@ -94,6 +94,18 @@ recommendation interview. Freshman/transfer status did not affect matching or
 opportunity calculations, so collecting it added an unnecessary question.
 Historical requirements to collect that field are superseded by this update.
 
+### Shortlist update — December 9, 2026
+
+Approved recommendations automatically add their returned program IDs to the
+shortlist, preserving existing entries and notes. Comparisons and failed reviews
+do not automatically save schools. The shortlist displays the listed head coach
+(or other listed coaches if none is identified), full-roster averages of known
+singles/doubles ratings and sample counts, listed seniors assumed to depart, and
+the existing combined opportunity score for the current confirmed profile.
+Missing ratings are excluded from means and unavailable scores remain explicit.
+`shortlist.details` traces summary construction; automatic saves reuse
+`shortlist.save` events. See ADR 0032 for the current behavior.
+
 ## 1. Application description
 
 Roger is a conversational college-tennis recruiting adviser for freshman and

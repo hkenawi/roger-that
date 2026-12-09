@@ -325,6 +325,14 @@ class RecruitingTurnRunner:
                     outcome.review_status = RUNTIME.review.UNAVAILABLE
                     return outcome
                 if verdict.sufficient:
+                    if candidate.kind == RUNTIME.answers.RECOMMENDATION:
+                        for program_id in candidate.program_ids:
+                            if program_id not in session.shortlist:
+                                context.store.save_shortlist_entry(
+                                    context.session_id,
+                                    program_id,
+                                    "",
+                                )
                     outcome.message = candidate.message
                     outcome.candidate = candidate
                     outcome.review_status = RUNTIME.review.PASSED

@@ -128,3 +128,8 @@ textarea {resize:vertical;line-height:1.6}
   .message {font-size:13px;padding:13px}
 }
 @media(prefers-reduced-motion:reduce) {* {scroll-behavior:auto!important}}
+
+.shortlist-facts {margin:16px 0}
+.shortlist-facts div {display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}
+.shortlist-facts dt {color:var(--muted)}
+.shortlist-facts dd {margin:0;text-align:right;font-weight:600}

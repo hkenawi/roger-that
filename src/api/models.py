@@ -15,6 +15,7 @@ from src.memory.store import SessionStore
 from src.agents.runner import RecruitingTurnRunner
 from src.recruiting_data.models import RecruitingDataset
 from src.recruiting_data.lookups import ProgramComparison
+from src.recruiting_data.shortlist import ShortlistProgramDetails
 from src.memory.models import (
     ChatMessage,
     PlayerProfile,
@@ -56,6 +57,7 @@ class SavedProgramView(BaseModel):
     college: str
     team: str
     notes: str
+    details: ShortlistProgramDetails
 
 
 class SessionView(BaseModel):

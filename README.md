@@ -43,7 +43,9 @@ uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers 1
 
 Open [localhost:8000](http://localhost:8000). Use **Edit profile** in the left
 panel, ask questions in chat, and save schools. Open **Shortlist** in the header
-to review saved schools and edit notes. Expand **Tool call** rows beneath answers for completed
+to review saved schools, coaches, team UTR averages, seniors, and your playing
+score, or edit notes. Approved recommendations are added automatically. Expand
+**Tool call** rows beneath answers for completed
 tool inputs/results. The browser tab restores its session after refresh while
 the backend retains it. Fees mean annual tuition and required fees for 2024–25;
 food/housing is separate. Saving a blank budget means no ceiling; blank states

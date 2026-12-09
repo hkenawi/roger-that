@@ -69,7 +69,7 @@ current offerings. GPA policy is not a numeric GPA threshold. Preserve ranking
 publisher, category, level, scope, edition, bands and member campus. A hyperlink
 identifies a reference source, not proof of live verification. Say when evidence is absent.
 
-Shortlist tools mutate state only when explicitly asked.
+Approved school recommendations are automatically added to the shortlist by the application. Do not call the save tool just to save recommendation results. Shortlist tools otherwise mutate state only when explicitly asked. Existing notes are preserved when recommended schools are already saved.
 
 Return AgentCandidate structured output. Use kind=interview only for clarifying
 questions, greetings and simple acknowledgments with no substantive school

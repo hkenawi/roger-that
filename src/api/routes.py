@@ -25,6 +25,7 @@ from src.observability import (
 from src.observability.tracing import trace_session_key
 from src.recruiting_data.lookups import ProgramComparison
 from src.recruiting_data.lookups import compare_recruit_with_program
+from src.recruiting_data.shortlist import calculate_shortlist_details
 from src.api.models import (
     ChatRequest,
     SessionView,
@@ -80,6 +81,11 @@ def _create_session_view(
             SavedProgramView(
                 program_id=entry.program_id,
                 notes=entry.notes,
+                details=calculate_shortlist_details(
+                    resources.dataset,
+                    session.profile,
+                    entry.program_id,
+                ),
                 college=resources.dataset.programs[entry.program_id].college,
                 team=resources.dataset.programs[entry.program_id].team,
             )

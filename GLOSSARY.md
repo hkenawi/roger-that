@@ -119,8 +119,8 @@ to produce it.
 _Avoid_: Current assessment (after relevant circumstances have changed).
 
 **Shortlist**:
-The tennis programs the recruit has chosen to retain for further consideration.
-_Avoid_: Recommendations (which need not have been saved by the recruit).
+The recruit's saved collection of recommended or individually selected tennis
+programs for further consideration.
 
 ### Tennis evidence and opportunity
 

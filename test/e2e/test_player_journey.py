@@ -230,9 +230,16 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     page.locator("#programs").get_by_text(
         "All listed seniors are assumed to leave", exact=False
     ).wait_for(timeout=1500)
-    page.get_by_role("button", name="Save to shortlist +").click()
+    assert page.get_by_role(
+        "button", name="Saved to shortlist ✓", exact=True
+    ).is_visible()
     page.get_by_role("button", name="Shortlist (1)", exact=True).click()
     page.get_by_text("1 SAVED", exact=True).wait_for()
+    page.locator("#shortlist").get_by_text("Michael Woodson", exact=True).wait_for()
+    assert "Average singles UTR" in page.locator("#shortlist").inner_text()
+    assert "Average doubles UTR" in page.locator("#shortlist").inner_text()
+    assert "Seniors graduating (assumed)" in page.locator("#shortlist").inner_text()
+    assert "29.3 / 100" in page.locator("#shortlist").inner_text()
     page.locator("#shortlist textarea").fill("Ask about Computer Science")
     page.get_by_role("button", name="Save notes", exact=True).click()
     page.wait_for_function("!document.querySelector('#send').disabled")

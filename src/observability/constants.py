@@ -17,6 +17,7 @@ class TraceSpan(StrEnum):
     SESSION_RESTORE = "session.restore"
     OPERATION = "session.operation"
     PROFILE_UPDATE = "profile.update"
+    SHORTLIST_DETAILS = "shortlist.details"
     SHORTLIST_SAVE = "shortlist.save"
     SHORTLIST_REMOVE = "shortlist.remove"
     TURN = "roger.turn"
