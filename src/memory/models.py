@@ -108,7 +108,7 @@ class PlayerProfile(BaseModel):
     doubles_goal: str | None = None
     singles_rating: float | None = Field(default=None, ge=0, le=16)
     doubles_rating: float | None = Field(default=None, ge=0, le=16)
-    degree_level: DegreeLevel | None = None
+    degree_level: DegreeLevel = PROFILE.degrees.UNDERGRADUATE
     credential: str | None = None
     major: str | None = None
     major_strength: CriterionStrength = PROFILE.strengths.REQUIRED
@@ -164,7 +164,6 @@ class PlayerProfile(BaseModel):
             PROFILE.fields.TEAM,
             PROFILE.fields.ARRIVAL_SEASON,
             PROFILE.fields.ATHLETIC_PRIORITY,
-            PROFILE.fields.DEGREE_LEVEL,
             PROFILE.fields.MAJOR,
         )
         missing: list[str] = [key for key in required if not getattr(self, key)]

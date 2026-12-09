@@ -154,3 +154,13 @@ def test_initial_degree_capture_preserves_an_already_saved_credential() -> None:
     store.update_profile(session.id, {"credential": "Bachelor's degree"})
     store.update_profile(session.id, {"degree_level": "Undergraduate"})
     assert session.profile.credential == "Bachelor's degree"
+
+
+def test_new_profiles_default_to_undergraduate_without_interview_question() -> None:
+    """Academic scope is an application default rather than a recruit question."""
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    assert session.profile.degree_level == "Undergraduate"
+    assert "degree_level" not in session.profile.list_missing_interview_fields()
+    store.update_profile(session.id, {"major": "Computer Science"})
+    assert session.profile.degree_level == "Undergraduate"

@@ -145,6 +145,15 @@ research and temporary comparisons remain available independently of broad
 eligibility. `athletic.fit` spans record priority, eligibility, and development
 warning counts without profile values. The cap on entered UTRs remains 16.
 
+### Undergraduate default — December 9, 2026
+
+Undergraduate study is the default academic scope for new profiles and is no
+longer a missing interview topic. Roger must not ask for degree level or require
+a credential choice before recommending schools. Explicit undergraduate
+credential restrictions remain meaningful when supplied by the user. Graduate
+study is outside the current conversational product scope; general historical
+data/comparison support does not imply graduate recruiting is offered.
+
 ## 1. Application description
 
 Roger is a conversational college-tennis recruiting adviser for freshman and

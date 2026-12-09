@@ -32,7 +32,6 @@ def test_budget_filters_and_temporary_comparisons_use_confirmed_profile(
             "singles_rating": 16,
             "doubles_rating": 16,
             "athletic_priority": "both",
-            "degree_level": "Undergraduate",
             "credential": "Bachelor's degree",
             "major": "Computer Science",
             "annual_budget": 60000,

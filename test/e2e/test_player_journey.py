@@ -63,7 +63,6 @@ def journey_url(dataset: RecruitingDataset) -> Iterator[str]:
                 {
                     "changes": [
                         {"field": "singles_goal", "value": "compete"},
-                        {"field": "degree_level", "value": "Undergraduate"},
                         {"field": "athletic_priority", "value": "both"},
                         {"field": "doubles_goal", "value": "undecided"},
                     ]
@@ -216,7 +215,7 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         "now I know your preferences", exact=False
     ).wait_for()
     page.locator("#query").fill(
-        "Find undergraduate programs in Texas. My singles goal is to compete; my doubles goal is undecided."
+        "Find programs in Texas. My singles goal is to compete; my doubles goal is undecided."
     )
     page.locator("#send").click()
     page.get_by_role("heading", name="Baylor University", exact=True).wait_for()
