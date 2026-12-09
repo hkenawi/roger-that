@@ -2,8 +2,10 @@
    Untrusted chat/tool values are rendered as text, never inserted as HTML. */
 "use strict";
 const SESSION_KEY = "roger.session";
+const HIDDEN_SCHOOLS_KEY = "roger.hiddenSchools";
+const SCHOOL_CARD_LIMIT = 3;
 const $ = (selector) => document.querySelector(selector);
-const state = { session: null, busy: false, pendingMessage: null };
+const state = { session: null, busy: false, pendingMessage: null, hiddenProgramIds: new Set() };
 const money = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
 const numericFields = new Set(["annual_budget", "singles_rating", "doubles_rating"]);
 const arrayFields = new Set(["states", "divisions"]);
@@ -43,7 +45,19 @@ async function request(path, method = "GET", body) {
 }
 function basePath() {return `/api/sessions/${state.session.id}`;}
 function storeSessionId(id) {
+  state.hiddenProgramIds = new Set();
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(HIDDEN_SCHOOLS_KEY) || "null");
+    if (saved?.sessionId === id && Array.isArray(saved.programIds)) {
+      state.hiddenProgramIds = new Set(saved.programIds.filter(value => typeof value === "string"));
+    }
+  } catch (_) { /* Keep card preferences in memory if browser storage is unavailable. */ }
   try {sessionStorage.setItem(SESSION_KEY, id);} catch (_) {notice("Browser session storage is unavailable; a refresh will start over.");}
+}
+function saveHiddenSchools() {
+  try {
+    sessionStorage.setItem(HIDDEN_SCHOOLS_KEY, JSON.stringify({sessionId: state.session.id, programIds: [...state.hiddenProgramIds]}));
+  } catch (_) { /* Hiding cards still works for the current page. */ }
 }
 function formatAmount(amount) {return amount === null ? "Not available" : money.format(amount);}
 function renderMessages() {
@@ -106,14 +120,32 @@ function renderProfile() {
 function renderPrograms() {
   const container = $("#programs");
   container.replaceChildren();
-  $("#program-section").hidden = state.session.programs.length === 0;
-  $("#view-schools").hidden = state.session.programs.length === 0;
-  $("#view-schools").textContent = `View schools (${state.session.programs.length})`;
-  state.session.programs.forEach(comparison => {
+  const visible = state.session.shortlist.filter(entry => !state.hiddenProgramIds.has(entry.program_id)).slice(0, SCHOOL_CARD_LIMIT);
+  const hiddenCount = state.session.shortlist.filter(entry => state.hiddenProgramIds.has(entry.program_id)).length;
+  $("#program-section").hidden = state.session.shortlist.length === 0;
+  $("#view-schools").hidden = state.session.shortlist.length === 0;
+  $("#view-schools").textContent = `View schools (${visible.length})`;
+  $("#school-count").textContent = `Showing ${visible.length} of ${state.session.shortlist.length} shortlist schools`;
+  $("#restore-schools").hidden = hiddenCount === 0;
+  if (!visible.length && state.session.shortlist.length) container.append(element("p", "empty", "All school cards are hidden. Your shortlist is unchanged."));
+  visible.forEach(entry => {
+    const comparison = entry.comparison;
     const program = comparison.program;
     const card = element("article", "program-card");
     card.append(element("span", "badge", `${program.team.toUpperCase()} · ${program.division}`));
-    card.append(element("h3", "", program.college));
+    const heading = element("div", "program-heading");
+    heading.append(element("h3", "", program.college));
+    const dismiss = element("button", "dismiss-school", "×");
+    dismiss.setAttribute("aria-label", `Hide ${program.college} (${program.team}) from front page`);
+    dismiss.title = "Hide from front page; keep in shortlist";
+    dismiss.addEventListener("click", () => {
+      if (state.busy) return;
+      state.hiddenProgramIds.add(program.id);
+      saveHiddenSchools();
+      renderPrograms();
+    });
+    heading.append(dismiss);
+    card.append(heading);
     if (comparison.temporary) card.append(element("p", "badge", "TEMPORARY COMPARISON · PROFILE UNCHANGED"));
     comparison.institutions.forEach(member => {
       const section = element("div", "institution");
@@ -306,6 +338,12 @@ $("#edit-profile").addEventListener("click", () => {
   const editing = $("#profile-form").hidden;
   if (!editing) renderProfile();
   setProfileEditing(editing);
+});
+$("#restore-schools").addEventListener("click", () => {
+  if (state.busy) return;
+  state.hiddenProgramIds.clear();
+  saveHiddenSchools();
+  renderPrograms();
 });
 $("#open-shortlist").addEventListener("click", () => $("#shortlist-drawer").showModal());
 $("#close-shortlist").addEventListener("click", () => $("#shortlist-drawer").close());

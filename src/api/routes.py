@@ -69,6 +69,9 @@ def _create_session_view(
             )
             for program_id in assessment.program_ids
         ]
+    comparisons_by_id: dict[str, ProgramComparison] = {
+        comparison.program.id: comparison for comparison in programs
+    }
     return SessionView(
         id=session.id,
         profile=session.profile,
@@ -81,6 +84,15 @@ def _create_session_view(
             SavedProgramView(
                 program_id=entry.program_id,
                 notes=entry.notes,
+                comparison=(
+                    comparisons_by_id[entry.program_id]
+                    if entry.program_id in comparisons_by_id
+                    else compare_recruit_with_program(
+                        resources.dataset,
+                        session.profile,
+                        entry.program_id,
+                    )
+                ),
                 details=calculate_shortlist_details(
                     resources.dataset,
                     session.profile,

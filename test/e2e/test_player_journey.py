@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from playwright.sync_api import Page
 from playwright.sync_api import Route
 from playwright.sync_api import Locator
+from playwright.sync_api import APIResponse
 from openai.types.responses import ResponseFunctionToolCall
 
 from src.config import load_settings
@@ -305,3 +306,52 @@ def test_failed_send_preserves_input_and_retry_does_not_duplicate_message(
     page.locator("#query").press("Enter")
     page.get_by_text("What are your singles and doubles goals?", exact=False).wait_for()
     assert page.locator("#messages .user").count() == 1
+
+
+@pytest.mark.browser
+def test_front_page_shows_three_shortlist_schools_and_hides_without_removing(
+    page: Page,
+    journey_url: str,
+    dataset: RecruitingDataset,
+) -> None:
+    """Advance to the next saved school and retain dismissals through refresh."""
+    schools: list[ProgramRecord] = sorted(
+        [program for program in dataset.programs.values() if program.team == "Men"],
+        key=lambda program: program.college,
+    )[:4]
+    page.goto(journey_url)
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    session_id: str = page.evaluate("sessionStorage.getItem('roger.session')")
+    for school in schools:
+        response: APIResponse = page.request.put(
+            f"{journey_url}/api/sessions/{session_id}/shortlist/{school.id}",
+            data={"notes": "Keep this school"},
+        )
+        assert response.ok
+    page.reload()
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    cards: Locator = page.locator("#programs .program-card h3")
+    assert cards.all_text_contents() == [school.college for school in schools[:3]]
+    page.get_by_role(
+        "button", name=f"Hide {schools[0].college} (Men) from front page", exact=True
+    ).click()
+    assert cards.all_text_contents() == [school.college for school in schools[1:]]
+    page.get_by_role("button", name="Shortlist (4)", exact=True).click()
+    assert page.locator("#shortlist .shortlist-item").count() == 4
+    page.locator("#shortlist").get_by_role(
+        "heading", name=schools[0].college, exact=True
+    ).wait_for()
+    page.get_by_role("button", name="Close shortlist", exact=True).click()
+    page.reload()
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    assert cards.all_text_contents() == [school.college for school in schools[1:]]
+    page.get_by_role("button", name="Show hidden schools", exact=True).click()
+    assert cards.all_text_contents() == [school.college for school in schools[:3]]
+    for school in schools:
+        page.get_by_role(
+            "button", name=f"Hide {school.college} (Men) from front page", exact=True
+        ).click()
+    assert cards.count() == 0
+    assert page.get_by_role("button", name="Shortlist (4)", exact=True).is_visible()
+    page.get_by_role("button", name="Show hidden schools", exact=True).click()
+    assert cards.count() == 3

@@ -106,6 +106,20 @@ Missing ratings are excluded from means and unavailable scores remain explicit.
 `shortlist.details` traces summary construction; automatic saves reuse
 `shortlist.save` events. See ADR 0032 for the current behavior.
 
+### Front-page shortlist cards — December 9, 2026
+
+The school cards display the first three non-hidden schools in shortlist order.
+Dismissal advances to the next saved school without changing the shortlist or
+its notes. Display preferences are scoped to the current session in browser tab
+storage and survive refresh; Show hidden schools resets the display. All-hidden
+and fewer-than-three states are supported. Saved schools retain comparison data
+for the cards, including explicitly labeled temporary assessments where present.
+
+Goal-sensitive best-to-worst ranking and minimum athletic-fit filtering remain
+pending. Before implementing that change, settle the acceptable gap below the
+returning-roster benchmark and how singles/doubles priorities affect ranking.
+Current shortlist order is insertion order, not a new goal-based ranking.
+
 ## 1. Application description
 
 Roger is a conversational college-tennis recruiting adviser for freshman and

@@ -82,7 +82,7 @@ textarea {resize:vertical;line-height:1.6}
 #notice.error {background:#fff0ea;border-color:#e4bba9;color:#8a391f}
 #reanalysis {background:var(--soft);padding:12px;border-radius:8px;margin-top:16px;font-size:12px}
 .section-heading {display:flex;align-items:center;justify-content:space-between;margin:24px 0 14px;gap:12px}
-.program-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.program-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .program-card {background:white;border:1px solid var(--line);border-top:3px solid var(--green);border-radius:10px;padding:20px;font-size:13px;min-width:0}
 .program-card .badge {color:var(--green)}
 .program-card .cost {font-size:22px;font-weight:650;margin:12px 0 0}
@@ -133,3 +133,8 @@ textarea {resize:vertical;line-height:1.6}
 .shortlist-facts div {display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}
 .shortlist-facts dt {color:var(--muted)}
 .shortlist-facts dd {margin:0;text-align:right;font-weight:600}
+
+.program-heading {display:flex;align-items:start;justify-content:space-between;gap:12px}
+.dismiss-school {flex-shrink:0;border:1px solid var(--line);border-radius:50%;width:28px;height:28px;background:white;color:var(--muted);font-size:20px;line-height:1}
+#school-count {margin-left:auto}
+@media(min-width:1001px) and (max-width:1250px) {.program-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}

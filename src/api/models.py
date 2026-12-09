@@ -58,6 +58,7 @@ class SavedProgramView(BaseModel):
     team: str
     notes: str
     details: ShortlistProgramDetails
+    comparison: ProgramComparison
 
 
 class SessionView(BaseModel):
