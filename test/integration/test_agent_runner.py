@@ -293,3 +293,44 @@ async def test_generator_receives_current_profile_without_duplicate_review_evide
     assert isinstance(evidence, list)
     assert len(evidence) == 1
     assert len(session.activity) == 2
+
+
+@pytest.mark.parametrize("kind", ["interview", "answer"])
+async def test_responses_remove_em_dashes_without_changing_user_messages(
+    dataset: RecruitingDataset,
+    kind: str,
+) -> None:
+    """Normalize model prose before review and storage while preserving user input."""
+    import json
+
+    settings: ApplicationSettings = load_settings()
+    original: str = "Consider Baylor—compare fees — then review your on-court fit."
+    expected: str = "Consider Baylor, compare fees, then review your on-court fit."
+    generator: ScriptedModel = ScriptedModel(
+        [
+            json.dumps({"kind": kind, "message": original, "program_ids": []}),
+        ]
+    )
+    runner: RecruitingTurnRunner = RecruitingTurnRunner(
+        create_generator_agent(settings, generator),
+        create_critic_agent(
+            settings,
+            ScriptedModel(
+                [
+                    CriticVerdict(
+                        sufficient=True, feedback="Sufficient"
+                    ).model_dump_json(),
+                ]
+            ),
+        ),
+    )
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    result: TurnOutcome = await runner.run_turn(dataset, store, session.id, original)
+    assert result.message == expected
+    assert result.candidate is not None
+    assert result.candidate.message == expected
+    assert session.messages[-1].content == expected
+    assert session.messages[0].content == original
+    if kind == "answer":
+        assert session.assessments[-1].answer == expected
