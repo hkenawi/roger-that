@@ -2,7 +2,7 @@
 name = "roger-that"
 version = "0.1.0"
 description = "A workbook-backed college tennis recruiting adviser."
-requires-python = ">=3.12,<3.14"
+requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.30",

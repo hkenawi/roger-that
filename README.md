@@ -24,7 +24,7 @@ and sessions disappear when the backend restarts. No live research or email send
 
 ## Usage
 
-Use Python 3.13 and [uv](https://docs.astral.sh/uv/). From the repository root:
+Use Python 3.12 or later and [uv](https://docs.astral.sh/uv/). From the repository root:
 
 ```sh
 uv sync --frozen
