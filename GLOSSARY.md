@@ -39,6 +39,22 @@ _Avoid_: Requirement, automatic exclusion.
 The season for which the recruit wants a playing-opportunity assessment.
 _Avoid_: Current season (unless it is the actual target).
 
+**Athletic priority**:
+The discipline the recruit values most when comparing athletic fit: singles,
+doubles, or both equally. A priority alone does not require a minimum fit.
+
+**Must-play requirement**:
+The recruit's insistence on playing a particular discipline, requiring adequate
+athletic fit independently of strength in the other discipline.
+
+**Playing start year**:
+The college year when the recruit wants to begin playing a required discipline,
+which may differ between singles and doubles.
+
+**Development allowance**:
+A limited current UTR shortfall accepted only when the recruit explicitly allows
+a later playing start, with the improvement needed stated as a condition.
+
 **Desired playing role**:
 The recruit's participation or development objective and its timing, expressed
 separately for singles and doubles when those goals differ.

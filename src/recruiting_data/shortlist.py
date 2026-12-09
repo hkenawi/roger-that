@@ -10,14 +10,15 @@ from pydantic import BaseModel
 from src.observability import trace_span
 from src.memory.models import PlayerProfile
 from src.observability.constants import TRACE
+from src.recruiting_data.opportunity import OpportunityScore
+from src.recruiting_data.fit import (
+    AthleticFit,
+    calculate_athletic_fit,
+)
 from src.recruiting_data.models import (
     CoachRecord,
     PlayerRecord,
     RecruitingDataset,
-)
-from src.recruiting_data.opportunity import (
-    OpportunityScore,
-    calculate_opportunity_score,
 )
 
 
@@ -30,6 +31,7 @@ class ShortlistProgramDetails(BaseModel):
     singles_rating_count: int
     doubles_rating_count: int
     opportunity: OpportunityScore
+    athletic_fit: AthleticFit
 
 
 def calculate_shortlist_details(
@@ -54,6 +56,7 @@ def calculate_shortlist_details(
         doubles: list[float] = [
             player.doubles for player in players if player.doubles is not None
         ]
+        athletic_fit: AthleticFit = calculate_athletic_fit(profile, players)
         return ShortlistProgramDetails(
             coach_names=list(
                 dict.fromkeys(coach.name for coach in head_coaches or coaches)
@@ -62,5 +65,6 @@ def calculate_shortlist_details(
             average_doubles_utr=fmean(doubles) if doubles else None,
             singles_rating_count=len(singles),
             doubles_rating_count=len(doubles),
-            opportunity=calculate_opportunity_score(profile, players),
+            opportunity=athletic_fit.opportunity,
+            athletic_fit=athletic_fit,
         )

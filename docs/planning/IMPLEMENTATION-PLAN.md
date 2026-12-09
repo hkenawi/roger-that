@@ -120,6 +120,31 @@ pending. Before implementing that change, settle the acceptable gap below the
 returning-roster benchmark and how singles/doubles priorities affect ranking.
 Current shortlist order is insertion order, not a new goal-based ranking.
 
+### Goal-based ranking update — December 9, 2026
+
+ADR 0033 replaces narrative-only singles/doubles goal questions with operational
+preferences. Store `athletic_priority` (singles/doubles/both), independent
+`singles_required`/`doubles_required` flags, and per-discipline
+`singles_start_year`/`doubles_start_year` when required. Free-text goals remain
+optional context. Ask for priority, relevant UTRs, and any missing required start
+year; do not infer a playing start from arrival season.
+
+After academic, location, division, and fee eligibility, reject teams failing a
+required discipline's current-UTR threshold. The benchmark remains the returning
+roster's lower quartile. Freshman starts allow no shortfall; explicit sophomore
+or junior starts permit at most 0.5 UTR. Missing ratings or benchmarks are not
+assumed. Rank eligible programs by the prioritized rating score (one discipline,
+or an equal average for both), add the existing senior adjustment once, and
+paginate only after sorting. A bonus cannot rescue a failed requirement.
+
+The generator must preserve the tool order. Conditional development warnings
+are attached before critic review and publication with the UTR improvement
+needed. Shortlist ordering/scores follow the current profile; previously saved
+schools are retained and marked when requirements are no longer met. Named
+research and temporary comparisons remain available independently of broad
+eligibility. `athletic.fit` spans record priority, eligibility, and development
+warning counts without profile values. The cap on entered UTRs remains 16.
+
 ## 1. Application description
 
 Roger is a conversational college-tennis recruiting adviser for freshman and

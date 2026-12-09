@@ -83,7 +83,7 @@ def test_unavailable_scores_do_not_invent_missing_evidence(case: str) -> None:
     assert result.unavailable_reasons
 
 
-@pytest.mark.parametrize("rating, expected", [(0, 5), (16.5, 100)])
+@pytest.mark.parametrize("rating, expected", [(0, 5), (16, 100)])
 def test_rating_points_and_final_score_are_bounded(
     rating: float, expected: float
 ) -> None:

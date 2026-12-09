@@ -149,7 +149,7 @@ def test_approved_recommendations_auto_save_with_team_metrics_and_keep_notes(
     candidate: AgentCandidate = AgentCandidate(
         kind="recommendation",
         message="These two programs fit your requirements.",
-        program_ids=[program.id for program in schools],
+        program_ids=[schools[1].id, schools[0].id],
     )
     outputs: list[str | ResponseFunctionToolCall | Exception] = []
     for index in range(2 if approved else 4):
@@ -160,6 +160,14 @@ def test_approved_recommendations_auto_save_with_team_metrics_and_keep_notes(
                     name="find_matching_programs",
                     call_id=f"discover-{index}",
                     arguments=json.dumps({"school_query": "", "offset": 0}),
+                ),
+                ResponseFunctionToolCall(
+                    type="function_call",
+                    name="read_program_evidence",
+                    call_id=f"baylor-{index}",
+                    arguments=json.dumps(
+                        {"program_id": schools[0].id, "subject_query": ""}
+                    ),
                 ),
                 candidate.model_dump_json(),
             ]
@@ -187,6 +195,7 @@ def test_approved_recommendations_auto_save_with_team_metrics_and_keep_notes(
                     "team": "Men",
                     "arrival_season": "2027",
                     "singles_goal": "compete",
+                    "athletic_priority": "both",
                     "doubles_goal": "undecided",
                     "singles_rating": 11,
                     "doubles_rating": 12,
@@ -231,5 +240,15 @@ def test_approved_recommendations_auto_save_with_team_metrics_and_keep_notes(
             ]
             == "Keep my note"
         )
+        changed: Response = client.patch(
+            base + "/profile", json={"changes": {"athletic_priority": "singles"}}
+        )
+        changed_baylor: dict[str, JsonValue] = next(
+            item
+            for item in changed.json()["shortlist"]
+            if item["program_id"] == schools[0].id
+        )
+        assert changed_baylor["details"]["athletic_fit"]["priority"] == "singles"
+        assert changed_baylor["comparison"]["athletic_fit"]["priority"] == "singles"
         client.delete(base + "/shortlist/" + schools[0].id)
         assert len(client.get(base).json()["shortlist"]) == 1

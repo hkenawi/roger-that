@@ -132,6 +132,8 @@ async def test_no_matches_is_an_accepted_honest_result(
             "team": "Men",
             "arrival_season": "2027",
             "singles_goal": "undecided",
+            "athletic_priority": "singles",
+            "singles_rating": 11,
             "doubles_goal": "undecided",
             "degree_level": "Undergraduate",
             "major": "Computer Science",
@@ -333,3 +335,85 @@ async def test_responses_remove_em_dashes_without_changing_user_messages(
     assert session.messages[0].content == original
     if kind == "answer":
         assert session.assessments[-1].answer == expected
+
+
+@pytest.mark.parametrize("start_year", ["freshman", "sophomore"])
+async def test_recommendations_enforce_start_year_and_publish_development_warning(
+    dataset: RecruitingDataset,
+    start_year: str,
+) -> None:
+    """An allowed shortfall is disclosed in the reviewed and saved answer."""
+    import json
+
+    from dataclasses import replace
+    from openai.types.responses import ResponseFunctionToolCall
+
+    from src.recruiting_data.models import ProgramRecord
+
+    settings: ApplicationSettings = load_settings()
+    program: ProgramRecord = next(
+        p
+        for p in dataset.programs.values()
+        if p.college == "Baylor University" and p.team == "Men"
+    )
+    sample: RecruitingDataset = replace(
+        dataset,
+        programs={program.id: program},
+        players_by_program={},
+        majors_by_institution={},
+    )
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    store.update_profile(
+        session.id,
+        {
+            "team": "Men",
+            "arrival_season": "2027",
+            "degree_level": "Undergraduate",
+            "major": "Computer Science",
+            "states": ["TX"],
+            "annual_budget": 60000,
+            "athletic_priority": "singles",
+            "singles_rating": 12.1,
+            "singles_required": True,
+            "singles_start_year": start_year,
+        },
+    )
+    candidate: AgentCandidate = AgentCandidate(
+        kind="recommendation",
+        message="The matching results are ready.",
+        program_ids=[program.id] if start_year == "sophomore" else [],
+    )
+    reviewer: ScriptedModel = ScriptedModel(
+        [
+            CriticVerdict(sufficient=True, feedback="Sufficient").model_dump_json(),
+        ]
+    )
+    runner: RecruitingTurnRunner = RecruitingTurnRunner(
+        create_generator_agent(
+            settings,
+            ScriptedModel(
+                [
+                    ResponseFunctionToolCall(
+                        type="function_call",
+                        name="find_matching_programs",
+                        call_id="goal-search",
+                        arguments=json.dumps({"school_query": "", "offset": 0}),
+                    ),
+                    candidate.model_dump_json(),
+                ]
+            ),
+        ),
+        create_critic_agent(settings, reviewer),
+    )
+    result: TurnOutcome = await runner.run_turn(
+        sample, store, session.id, "Find matching schools"
+    )
+    assert result.review_status == "passed"
+    assert bool(session.shortlist) == (start_year == "sophomore")
+    if start_year == "sophomore":
+        assert "improve by 0.48 UTR" in result.message
+        assert "not guaranteed" in result.message
+        assert "improve by 0.48 UTR" in json.dumps(reviewer.inputs)
+        assert session.messages[-1].content == result.message
+        assert session.assessments[-1].answer == result.message

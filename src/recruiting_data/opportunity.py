@@ -4,7 +4,6 @@ This heuristic compares the recruit with returning players after assuming senior
 leave. It describes rating fit and assumed turnover, never selection probability.
 All tunable anchors live in ScoringParameters; no LLM performs this arithmetic."""
 
-from enum import StrEnum
 from pydantic import BaseModel
 from dataclasses import (
     field,
@@ -18,14 +17,7 @@ from src.observability import (
     trace_span,
     record_event,
 )
-
-
-class ScoreDiscipline(StrEnum):
-    """Select a requested discipline or the equally weighted combined result."""
-
-    SINGLES = "singles"
-    DOUBLES = "doubles"
-    BOTH = "both"
+from src.memory.models import AthleticPriority as ScoreDiscipline
 
 
 @dataclass(frozen=True)

@@ -28,6 +28,22 @@ class TeamCategory(StrEnum):
     WOMEN = WORKBOOK.labels.WOMEN.value
 
 
+class AthleticPriority(StrEnum):
+    """Choose which discipline drives athletic ranking, or weight both equally."""
+
+    SINGLES = "singles"
+    DOUBLES = "doubles"
+    BOTH = "both"
+
+
+class PlayingStartYear(StrEnum):
+    """Identify when the recruit wants to begin playing for the program."""
+
+    FRESHMAN = "freshman"
+    SOPHOMORE = "sophomore"
+    JUNIOR = "junior"
+
+
 class CriterionStrength(StrEnum):
     REQUIRED = "required"
     PREFERRED = "preferred"
@@ -39,6 +55,11 @@ class ProfileField(StrEnum):
     NAME = "name"
     TEAM = "team"
     ARRIVAL_SEASON = "arrival_season"
+    ATHLETIC_PRIORITY = "athletic_priority"
+    SINGLES_REQUIRED = "singles_required"
+    DOUBLES_REQUIRED = "doubles_required"
+    SINGLES_START_YEAR = "singles_start_year"
+    DOUBLES_START_YEAR = "doubles_start_year"
     SINGLES_GOAL = "singles_goal"
     DOUBLES_GOAL = "doubles_goal"
     SINGLES_RATING = "singles_rating"
@@ -61,6 +82,8 @@ class ProfileVocabulary:
     """Expose domain choices without repeating shared string literals."""
 
     fields: type[ProfileField] = ProfileField
+    priorities: type[AthleticPriority] = AthleticPriority
+    start_years: type[PlayingStartYear] = PlayingStartYear
     degrees: type[DegreeLevel] = DegreeLevel
     teams: type[TeamCategory] = TeamCategory
     strengths: type[CriterionStrength] = CriterionStrength
@@ -76,6 +99,11 @@ class PlayerProfile(BaseModel):
     name: str | None = None
     team: TeamCategory | None = None
     arrival_season: str | None = None
+    athletic_priority: AthleticPriority | None = None
+    singles_required: bool = False
+    doubles_required: bool = False
+    singles_start_year: PlayingStartYear | None = None
+    doubles_start_year: PlayingStartYear | None = None
     singles_goal: str | None = None
     doubles_goal: str | None = None
     singles_rating: float | None = Field(default=None, ge=0, le=16)
@@ -95,6 +123,9 @@ class PlayerProfile(BaseModel):
     @field_validator(
         PROFILE.fields.TEAM,
         PROFILE.fields.DEGREE_LEVEL,
+        PROFILE.fields.ATHLETIC_PRIORITY,
+        PROFILE.fields.SINGLES_START_YEAR,
+        PROFILE.fields.DOUBLES_START_YEAR,
         mode="before",
     )
     @classmethod
@@ -104,6 +135,8 @@ class PlayerProfile(BaseModel):
             choices: tuple[type[StrEnum], ...] = (
                 PROFILE.teams,
                 PROFILE.degrees,
+                PROFILE.priorities,
+                PROFILE.start_years,
             )
             for group in choices:
                 for choice in group:
@@ -130,12 +163,27 @@ class PlayerProfile(BaseModel):
         required: tuple[str, ...] = (
             PROFILE.fields.TEAM,
             PROFILE.fields.ARRIVAL_SEASON,
-            PROFILE.fields.SINGLES_GOAL,
-            PROFILE.fields.DOUBLES_GOAL,
+            PROFILE.fields.ATHLETIC_PRIORITY,
             PROFILE.fields.DEGREE_LEVEL,
             PROFILE.fields.MAJOR,
         )
         missing: list[str] = [key for key in required if not getattr(self, key)]
+        singles_needed: bool = self.singles_required or self.athletic_priority in (
+            PROFILE.priorities.SINGLES,
+            PROFILE.priorities.BOTH,
+        )
+        doubles_needed: bool = self.doubles_required or self.athletic_priority in (
+            PROFILE.priorities.DOUBLES,
+            PROFILE.priorities.BOTH,
+        )
+        if singles_needed and self.singles_rating is None:
+            missing.append(PROFILE.fields.SINGLES_RATING)
+        if doubles_needed and self.doubles_rating is None:
+            missing.append(PROFILE.fields.DOUBLES_RATING)
+        if self.singles_required and self.singles_start_year is None:
+            missing.append(PROFILE.fields.SINGLES_START_YEAR)
+        if self.doubles_required and self.doubles_start_year is None:
+            missing.append(PROFILE.fields.DOUBLES_START_YEAR)
         if not self.budget_confirmed:
             missing.append(PROFILE.fields.ANNUAL_BUDGET)
         if not self.location_confirmed:

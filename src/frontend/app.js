@@ -106,6 +106,8 @@ function renderProfile() {
     ["Recruit", [profile.name, profile.team ? `${profile.team}'s tennis` : null].filter(Boolean).join(" · ")],
     ["Arrival", profile.arrival_season],
     ["UTR", [profile.singles_rating !== null ? `Singles ${profile.singles_rating}` : null, profile.doubles_rating !== null ? `Doubles ${profile.doubles_rating}` : null].filter(Boolean).join(" · ")],
+    ["Athletic priority", profile.athletic_priority || "Not set"],
+    ["Must-play requirements", [profile.singles_required ? `Singles, ${profile.singles_start_year || "start year not set"}` : null, profile.doubles_required ? `Doubles, ${profile.doubles_start_year || "start year not set"}` : null].filter(Boolean).join(" · ") || "None specified"],
     ["Academics", [profile.degree_level, profile.major].filter(Boolean).join(" · ")],
     ["Location", profile.states.length ? `${profile.states.join(", ")} (${profile.location_strength})` : "Any location"],
     ["Annual fees budget", profile.annual_budget === null ? "No ceiling set" : money.format(profile.annual_budget)],
@@ -116,6 +118,9 @@ function renderProfile() {
     summary.append(row);
   });
   $("#profile-prompt").textContent = profile.team ? "Edit your preferences at any time." : "Set your profile to get started.";
+}
+function appendAthleticWarnings(container, fit) {
+  [...fit.development_warnings, ...fit.exclusion_reasons, ...fit.unavailable_reasons].forEach(message => container.append(element("p", "fit-warning", message)));
 }
 function renderPrograms() {
   const container = $("#programs");
@@ -159,10 +164,13 @@ function renderPrograms() {
       card.append(section);
     });
     const opportunity = comparison.opportunity;
+    const athleticFit = comparison.athletic_fit;
+    const scorePriority = opportunity.discipline === "both" ? athleticFit.priority : opportunity.discipline;
+    const displayedScore = opportunity.discipline === "both" ? athleticFit.ranking_score : opportunity.score;
     const score = element("section", "score-block");
     score.append(element("h4", "", "Recruiting opportunity score"));
-    score.append(element("p", "cost", opportunity.score === null ? "Unavailable" : `${opportunity.score.toFixed(1)} / 100`));
-    score.append(element("p", "muted", `${opportunity.discipline === "both" ? "Combined singles + doubles" : opportunity.discipline} · Athletic fit score, not probability`));
+    score.append(element("p", "cost", displayedScore === null ? "Unavailable" : `${displayedScore.toFixed(1)} / 100`));
+    score.append(element("p", "muted", `${scorePriority === "both" ? "Equal singles + doubles priority" : `${scorePriority} priority`} · Athletic fit score, not probability`));
     const gaps = opportunity.components.filter(component => component.rating_gap !== null).map(component => `${component.discipline}: ${component.rating_gap >= 0 ? "+" : ""}${component.rating_gap.toFixed(2)} UTR vs returning-roster benchmark`);
     if (gaps.length) score.append(element("p", "muted", gaps.join(" · ")));
     score.append(element("p", "muted", `${opportunity.senior_count} of ${opportunity.roster_count} listed players are seniors. ${opportunity.assumption}`));
@@ -173,13 +181,14 @@ function renderPrograms() {
     details.append(element("p", "muted", `Singles vs No. 1 / 3 / 6 benchmarks: ${delta(ratings.singles_minus_first)} / ${delta(ratings.singles_minus_third)} / ${delta(ratings.singles_minus_sixth)}. Doubles vs roster median: ${delta(ratings.doubles_minus_roster_median)}.`));
     details.append(element("p", "muted", "No match histories or confirmed future roster changes. These differences do not predict lineup places."));
     const number = value => value === null ? "unknown" : value.toFixed(2);
-    opportunity.components.forEach(component => {
+    opportunity.components.filter(component => scorePriority === "both" || component.discipline === scorePriority).forEach(component => {
       details.append(element("p", "muted", `${component.discipline}: your UTR ${number(component.recruit_rating)}; returning-roster lower quartile ${number(component.benchmark)}; gap ${number(component.rating_gap)}; rating score ${number(component.rating_score)} / 100. Based on ${component.returning_rating_count} ratings (${component.generated_returning_ratings} explicitly generated; ${component.missing_returning_ratings} missing).`));
     });
-    if (opportunity.discipline === "both" && opportunity.rating_score !== null) details.append(element("p", "muted", `Equal average of singles and doubles rating scores: ${number(opportunity.rating_score)} / 100.`));
+    if (scorePriority === "both" && opportunity.rating_score !== null) details.append(element("p", "muted", `Equal average of singles and doubles rating scores: ${number(opportunity.rating_score)} / 100.`));
     details.append(element("p", "muted", `${opportunity.senior_count} of ${opportunity.roster_count} players listed as seniors; turnover adjustment +${number(opportunity.senior_bonus)} points, applied once. ${opportunity.unknown_senior_status_count} unknown senior statuses are retained in the comparison.`));
     if (opportunity.unavailable_reasons.length) details.append(element("p", "muted", opportunity.unavailable_reasons.join(". ")));
     details.append(element("p", "muted", opportunity.limitation));
+    appendAthleticWarnings(score, athleticFit);
     score.append(details);
     card.append(score);
     const button = element("button", "secondary", state.session.shortlist.some(entry => entry.program_id === program.id) ? "Saved to shortlist ✓" : "Save to shortlist +");
@@ -218,7 +227,8 @@ function renderShortlist() {
       ["Average singles UTR", average(details.average_singles_utr, details.singles_rating_count)],
       ["Average doubles UTR", average(details.average_doubles_utr, details.doubles_rating_count)],
       ["Seniors graduating (assumed)", String(details.opportunity.senior_count)],
-      ["Your playing score", details.opportunity.score === null ? "Unavailable" : `${details.opportunity.score.toFixed(1)} / 100`],
+      ["Your playing score", details.athletic_fit.ranking_score === null ? "Unavailable" : `${details.athletic_fit.ranking_score.toFixed(1)} / 100`],
+      ["Ranking priority", details.athletic_fit.priority],
     ];
     rows.forEach(([label, value]) => {
       const row = element("div");
@@ -226,7 +236,8 @@ function renderShortlist() {
       facts.append(row);
     });
     card.append(facts);
-    card.append(element("p", "muted", "Averages use available ratings across the whole team. Playing score uses your current profile and combines singles and doubles; it is not a probability."));
+    appendAthleticWarnings(card, details.athletic_fit);
+    card.append(element("p", "muted", "Averages use available ratings across the whole team. Playing score uses your current profile and athletic priority; it is not a probability."));
     card.append(element("p", "muted", details.opportunity.assumption));
     if (details.opportunity.score === null) card.append(element("p", "muted", details.opportunity.unavailable_reasons.join(". ")));
     const notes = element("textarea");

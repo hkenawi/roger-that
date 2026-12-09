@@ -23,7 +23,7 @@ from src.agents.generator.agent import create_generator_agent
 COMPLETE_RECRUITING_REQUEST: str = (
     "I’m a freshman recruit seeking men’s tennis for Fall 2027. My singles UTR "
     "is 11 and doubles UTR is 12. My singles goal is to compete for a roster "
-    "place; my doubles goal is undecided. I want an undergraduate bachelor’s "
+    "place; my doubles goal is undecided. Rank singles and doubles equally. I want an undergraduate bachelor’s "
     "degree in Computer Science, require Texas, am a Texas resident, and have "
     "a $60,000 annual tuition-and-required-fees ceiling. Find matching programs."
 )
@@ -137,6 +137,7 @@ async def test_real_agent_recommends_supported_programs_after_complete_interview
             "team": "Men",
             "arrival_season": "Fall 2027",
             "singles_goal": "compete for a roster place",
+            "athletic_priority": "both",
             "doubles_goal": "undecided",
             "singles_rating": 11,
             "doubles_rating": 12,
@@ -345,3 +346,59 @@ async def test_real_agent_finishes_pending_search_after_goal_clarification(
     assert session.profile.doubles_goal
     assert session.profile.credential == "Bachelor's degree"
     assert result.candidate.program_ids
+
+
+@pytest.mark.model_eval
+async def test_real_agent_extracts_required_singles_and_sophomore_start(
+    dataset: RecruitingDataset,
+) -> None:
+    """Turn explicit playing goals into ranked, gated recommendations and caveats."""
+    from src.recruiting_data.lookups import (
+        ProgramSearch,
+        find_matching_programs,
+    )
+
+    settings: ApplicationSettings = load_settings()
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    store.update_profile(
+        session.id,
+        {
+            "team": "Men",
+            "arrival_season": "Fall 2027",
+            "singles_rating": 12.1,
+            "doubles_rating": 12,
+            "degree_level": "Undergraduate",
+            "credential": "Bachelor's degree",
+            "major": "Computer Science",
+            "annual_budget": 60000,
+            "states": ["TX"],
+            "residency_state": "TX",
+        },
+    )
+    runner: RecruitingTurnRunner = RecruitingTurnRunner(
+        create_generator_agent(settings),
+        create_critic_agent(settings),
+    )
+    outcome: TurnOutcome = await runner.run_turn(
+        dataset,
+        store,
+        session.id,
+        "I prioritize singles and definitely need to play singles. I can wait "
+        "until sophomore year to play. Doubles is not a requirement. Find the "
+        "top four matching schools using my saved requirements, including Baylor "
+        "if it qualifies. Explain any improvement I need.",
+    )
+    assert outcome.review_status == "passed"
+    assert session.profile.athletic_priority == "singles"
+    assert session.profile.singles_required
+    assert not session.profile.doubles_required
+    assert session.profile.singles_start_year == "sophomore"
+    assert outcome.candidate is not None
+    matches: ProgramSearch = find_matching_programs(dataset, session.profile)
+    assert outcome.candidate.program_ids == [
+        item.program_id for item in matches.programs
+    ]
+    assert any(item.college == "Baylor University" for item in matches.programs)
+    assert "0.48" in outcome.message
+    assert "not guaranteed" in outcome.message.lower()

@@ -27,6 +27,7 @@ class TraceSpan(StrEnum):
     FIND_PROGRAMS = "programs.find"
     READ_EVIDENCE = "program.evidence"
     COMPARE = "program.compare"
+    ATHLETIC_FIT = "athletic.fit"
     OPPORTUNITY = "opportunity.calculate"
 
 
@@ -72,6 +73,7 @@ class TraceEvent(StrEnum):
     TIMED_OUT = "turn.timed_out"
     CANCELLED = "operation.cancelled"
     FAILED = "operation.failed"
+    FIT_EVALUATED = "athletic.fit.evaluated"
     SCORE_CALCULATED = "opportunity.calculated"
     SCORE_UNAVAILABLE = "opportunity.unavailable"
 
@@ -112,6 +114,9 @@ class TraceAttribute(StrEnum):
     TEMPORARY = "roger.temporary"
     DISCIPLINE = "roger.discipline"
     SCORE_AVAILABLE = "roger.score_available"
+    ATHLETIC_PRIORITY = "roger.athletic_priority"
+    FIT_ELIGIBLE = "roger.fit_eligible"
+    DEVELOPMENT_COUNT = "roger.development_count"
     ALGORITHM_VERSION = "roger.algorithm_version"
     REASON_COUNT = "roger.reason_count"
     SUFFICIENT = "roger.sufficient"

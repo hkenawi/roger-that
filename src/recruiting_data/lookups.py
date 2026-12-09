@@ -1,8 +1,8 @@
 """Expose bounded program discovery, evidence retrieval, and explicit comparisons.
 
 Hard requirements are evaluated per member institution, so consortium costs and
-academic records cannot be combined into an invented school. Stable alphabetical
-ordering provides reproducibility without a composite school-selection score. Direct school
+academic records cannot be combined into an invented school. Goal-weighted
+athletic ranking orders eligible schools before pagination. Direct school
 lookups remain available even when a program fails the player's requirements."""
 
 from typing import cast
@@ -18,6 +18,10 @@ from src.observability.constants import TRACE
 from src.memory.models import (
     PROFILE,
     PlayerProfile,
+)
+from src.recruiting_data.fit import (
+    AthleticFit,
+    calculate_athletic_fit,
 )
 from src.recruiting_data.comparisons import (
     COMPARISON,
@@ -62,6 +66,7 @@ class ProgramCandidate(BaseModel):
     third_rating: float | None
     sixth_rating: float | None
     source_row: int
+    athletic_fit: AthleticFit
 
 
 class ProgramSearch(BaseModel):
@@ -71,6 +76,8 @@ class ProgramSearch(BaseModel):
     total: int
     next_offset: int | None
     missing_fields: list[str]
+    athletic_excluded_programs: int = 0
+    athletic_unavailable_programs: int = 0
     excluded_institutions: int = 0
     unknown_institutions: int = 0
     lookup_only: bool = False
@@ -100,6 +107,7 @@ class ProgramComparison(BaseModel):
     institutions: list[InstitutionComparison]
     ratings: RatingComparison
     opportunity: OpportunityScore
+    athletic_fit: AthleticFit
     limitation: str = COMPARISON.limitation
 
 
@@ -192,6 +200,8 @@ def find_matching_programs(
         candidates: list[ProgramCandidate] = []
         excluded: int = 0
         unknown: int = 0
+        athletic_excluded: int = 0
+        athletic_unavailable: int = 0
         for program in sorted(
             dataset.programs.values(),
             key=lambda item: (item.college, item.team),
@@ -221,6 +231,14 @@ def find_matching_programs(
                 if school_query or not (comparison.failures or comparison.unknowns):
                     institutions.append(comparison)
             if institutions:
+                athletic_fit: AthleticFit = calculate_athletic_fit(
+                    profile,
+                    dataset.players_by_program.get(program.id, []),
+                )
+                if not school_query and not athletic_fit.eligible:
+                    athletic_excluded += bool(athletic_fit.exclusion_reasons)
+                    athletic_unavailable += bool(athletic_fit.unavailable_reasons)
+                    continue
                 candidates.append(
                     ProgramCandidate(
                         program_id=program.id,
@@ -232,14 +250,30 @@ def find_matching_programs(
                         third_rating=program.third_rating,
                         sixth_rating=program.sixth_rating,
                         source_row=program.source.row,
+                        athletic_fit=athletic_fit,
                     )
                 )
+        if not school_query:
+            candidates.sort(
+                key=lambda item: (
+                    -(
+                        item.athletic_fit.ranking_score
+                        if item.athletic_fit.ranking_score is not None
+                        else -1
+                    ),
+                    item.college.casefold(),
+                    item.team,
+                    item.program_id,
+                )
+            )
         end: int = offset + RUNTIME.recommendation_limit
         return ProgramSearch(
             programs=candidates[offset:end],
             total=len(candidates),
             next_offset=end if end < len(candidates) else None,
             missing_fields=[],
+            athletic_excluded_programs=athletic_excluded,
+            athletic_unavailable_programs=athletic_unavailable,
             excluded_institutions=excluded,
             unknown_institutions=unknown,
             lookup_only=bool(school_query),
@@ -279,11 +313,17 @@ def compare_recruit_with_program(
             """Subtract known observations without fabricating missing values."""
             return None if left is None or right is None else round(left - right, 2)
 
+        athletic_fit: AthleticFit = calculate_athletic_fit(effective, players)
         return ProgramComparison(
             program=program,
             profile=effective,
             temporary=bool(overrides),
-            opportunity=calculate_opportunity_score(effective, players, discipline),
+            athletic_fit=athletic_fit,
+            opportunity=(
+                athletic_fit.opportunity
+                if ScoreDiscipline(discipline) == SCORING.disciplines.BOTH
+                else calculate_opportunity_score(effective, players, discipline)
+            ),
             institutions=[
                 _compare_institution(dataset, effective, member)
                 for member in program.institution_ids

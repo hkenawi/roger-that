@@ -138,3 +138,5 @@ textarea {resize:vertical;line-height:1.6}
 .dismiss-school {flex-shrink:0;border:1px solid var(--line);border-radius:50%;width:28px;height:28px;background:white;color:var(--muted);font-size:20px;line-height:1}
 #school-count {margin-left:auto}
 @media(min-width:1001px) and (max-width:1250px) {.program-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.fit-warning {font-size:12px;padding:10px;border-left:3px solid #b59131;background:#fff8e6;line-height:1.6}

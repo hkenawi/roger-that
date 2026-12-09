@@ -168,9 +168,12 @@ def update_player_profile(
 
     Use exact PlayerProfile field names from read_player_state. Saving annual_budget
     or states automatically marks that topic as answered. Explicit null budget
-    and empty states mean no restriction; no confirmation flag is needed. Save singles_goal and doubles_goal when supplied in
-    conversation, and save an explicit credential such as Bachelor's degree.
-    Preserve existing restrictions. Explicit unknown/undecided goals are valid."""
+    and empty states mean no restriction; no confirmation flag is needed.
+    Set athletic_priority to singles, doubles, or both. Save singles_required and
+    doubles_required only for explicit must-play requirements; otherwise keep them
+    false. For required disciplines capture singles_start_year/doubles_start_year
+    as freshman, sophomore, or junior. Ask when timing is unspecified. Keep free-text
+    singles_goal/doubles_goal only as context, and preserve explicit credentials."""
     context: RecruitingContext = wrapper.context
 
     def apply_profile_changes() -> JsonValue:
@@ -204,7 +207,10 @@ def find_matching_programs(
 
     school_query resolves a direct school name even before interview completion;
     these lookup-only results may FAIL criteria and are not eligible recommendations.
-    Empty query applies all confirmed hard criteria. No weights or inferred budget."""
+    Empty query applies academic/budget/location requirements and independent
+    required-discipline UTR gates, then returns best-to-worst goal-weighted scores.
+    Preserve this order in recommendations. Include each development warning.
+    A named lookup remains available even for schools failing these requirements."""
     context: RecruitingContext = wrapper.context
 
     def find_programs() -> JsonValue:

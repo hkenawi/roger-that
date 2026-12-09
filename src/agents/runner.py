@@ -39,14 +39,15 @@ from src.agents.models import (
     CriticVerdict,
     AgentCandidate,
 )
-from src.recruiting_data.lookups import (
-    ProgramSearch,
-    find_matching_programs,
-)
 from src.observability.tracing import (
     trace_span,
     record_event,
     trace_session_key,
+)
+from src.recruiting_data.lookups import (
+    ProgramSearch,
+    ProgramCandidate,
+    find_matching_programs,
 )
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
@@ -83,6 +84,7 @@ class RecruitingTurnRunner:
             )
         if candidate.kind == RUNTIME.answers.RECOMMENDATION:
             eligible: set[str] = set()
+            ranked: list[ProgramCandidate] = []
             page: int = 0
             while True:
                 matches: ProgramSearch = find_matching_programs(
@@ -91,6 +93,7 @@ class RecruitingTurnRunner:
                     offset=page,
                 )
                 eligible.update(item.program_id for item in matches.programs)
+                ranked.extend(matches.programs)
                 if matches.next_offset is None:
                     break
                 page = matches.next_offset
@@ -112,6 +115,20 @@ class RecruitingTurnRunner:
                 return "Present at most five eligible program IDs, with more available on request."
             if identifiers - eligible:
                 return "These IDs fail confirmed requirements or the interview is incomplete."
+            selected: list[ProgramCandidate] = [
+                item for item in ranked if item.program_id in identifiers
+            ]
+            if candidate.program_ids != [item.program_id for item in selected]:
+                return "Return the selected program IDs in the tool's best-to-worst athletic ranking order."
+            warnings: list[str] = [
+                f"{item.college}: {warning}"
+                for item in selected
+                for warning in item.athletic_fit.development_warnings
+            ]
+            if warnings:
+                candidate.message += "\n\nDevelopment requirements:\n" + "\n".join(
+                    warnings
+                )
         return None
 
     async def run_turn(

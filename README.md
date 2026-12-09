@@ -9,7 +9,7 @@ and sessions disappear when the backend restarts. No live research or email send
 
 - `read_player_state`: read the confirmed profile and shortlist.
 - `update_player_profile`: validate and save explicit profile changes.
-- `find_matching_programs`: apply hard requirements and return up to five programs.
+- `find_matching_programs`: apply hard requirements and return up to five programs ranked by athletic priority.
 - `read_program_evidence`: retrieve school, coach, roster, subject, and ranking records.
 - `compare_recruit_with_program`: calculate fees, singles/doubles differences, and a 0–100 athletic opportunity score, including temporary what-ifs.
 - `save_shortlist_entry`: save a selected program and player notes without duplicates.
@@ -44,7 +44,10 @@ uv run uvicorn src.main:app --host 0.0.0.0 --port 8000 --workers 1
 Open [localhost:8000](http://localhost:8000). Use **Edit profile** in the left
 panel, ask questions in chat, and save schools. Open **Shortlist** in the header
 to review saved schools, coaches, team UTR averages, seniors, and your playing
-score, or edit notes. Approved recommendations are added automatically. The bottom cards show up to
+score, or edit notes. Scores follow your singles/doubles priority. Required play
+is checked independently; only an explicit sophomore/junior start allows a
+0.5 UTR shortfall with the improvement needed explained. Approved recommendations
+are added automatically. The bottom cards show up to
 three shortlist schools. Use × to hide a card and show the next school without
 removing it from the shortlist; **Show hidden schools** restores them. Expand
 **Tool call** rows beneath answers for completed
@@ -56,7 +59,7 @@ Temporary comparisons do not update the saved profile.
 
 Try these three queries in sequence:
 
-1. “I'm Jordan, recruiting for men's tennis in Fall 2027. My self-reported singles UTR is 11 and doubles UTR is 12; My singles goal is to compete for a roster place, and my doubles goal is undecided. I want a bachelor's in Computer Science, require Texas, am a Texas resident, and have a $60,000 annual tuition-and-required-fees ceiling. Recommend up to five programs.” Expect clarified or saved profile facts and bounded eligible options with snapshot limitations.
+1. “I'm Jordan, recruiting for men's tennis in Fall 2027. My self-reported singles UTR is 11 and doubles UTR is 12; Rank singles and doubles equally; neither is a must-play requirement. I want a bachelor's in Computer Science, require Texas, am a Texas resident, and have a $60,000 annual tuition-and-required-fees ceiling. Recommend up to five programs.” Expect clarified or saved profile facts and bounded eligible options with snapshot limitations.
 2. “What if my tuition-and-required-fees ceiling were $50,000 for Baylor? Keep this temporary and compare singles and doubles separately.” Expect the $58,100 snapshot fee to exceed that ceiling by $8,100, without changing the saved $60,000 budget or guaranteeing lineup positions.
 3. “Save Baylor to my shortlist with the note 'Ask about Computer Science'.” Refresh and confirm the program, note, profile, and previous comparison remain. Then ask: “Change my confirmed budget to $45,000. Just save it for now.” Expect the new budget to be saved and Roger to offer updated analysis without running it automatically.
 

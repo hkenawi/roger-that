@@ -43,3 +43,15 @@ search is responsive, not unsolicited reanalysis. Do not require another round
 of confirmation for details already supplied, including undecided goal answers.
 An explicitly requested bachelor's degree must remain in the confirmed profile
 and cannot be satisfied by associate or certificate records.
+
+For ranked school recommendations, distinguish athletic priority from independent
+must-play requirements. Verify best-to-worst order and scores against the
+athletic_fit results. Singles/doubles priority uses that discipline's score; both
+uses equal weights. Senior turnover and strength in another discipline cannot
+compensate for a failed must-play UTR requirement. A freshman start permits no
+shortfall. Only explicit sophomore/junior willingness permits up to 0.5 UTR below
+the returning-roster benchmark. Any such recommendation must state the required
+improvement and make clear that improvement and playing time are not guaranteed.
+Missing playing timing must be clarified before using an allowance. A named-school
+comparison may discuss a team failing requirements, but must not present it as an
+eligible broad recommendation.

@@ -63,6 +63,7 @@ def journey_url(dataset: RecruitingDataset) -> Iterator[str]:
                 {
                     "changes": [
                         {"field": "singles_goal", "value": "compete"},
+                        {"field": "athletic_priority", "value": "both"},
                         {"field": "doubles_goal", "value": "undecided"},
                     ]
                 },
