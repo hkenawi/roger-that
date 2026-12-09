@@ -78,8 +78,8 @@ class PlayerProfile(BaseModel):
     arrival_season: str | None = None
     singles_goal: str | None = None
     doubles_goal: str | None = None
-    singles_rating: float | None = Field(default=None, ge=0, le=16.5)
-    doubles_rating: float | None = Field(default=None, ge=0, le=16.5)
+    singles_rating: float | None = Field(default=None, ge=0, le=16)
+    doubles_rating: float | None = Field(default=None, ge=0, le=16)
     degree_level: DegreeLevel | None = None
     credential: str | None = None
     major: str | None = None

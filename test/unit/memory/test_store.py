@@ -13,6 +13,20 @@ from src.memory.store import (
 )
 
 
+@pytest.mark.parametrize("rating_field", ["singles_rating", "doubles_rating"])
+def test_player_ratings_accept_sixteen_and_reject_higher_values(
+    rating_field: str,
+) -> None:
+    """Enforce the entered UTR ceiling without corrupting a saved valid rating."""
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    store.update_profile(session.id, {rating_field: 16})
+    assert getattr(session.profile, rating_field) == 16
+    with pytest.raises(ValueError):
+        store.update_profile(session.id, {rating_field: 16.01})
+    assert getattr(session.profile, rating_field) == 16
+
+
 def test_profiles_are_isolated_and_busy_ownership_is_always_released() -> None:
     """An invalid edit or interrupted operation must not corrupt another session."""
     store: SessionStore = SessionStore()
