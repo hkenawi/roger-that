@@ -39,7 +39,7 @@ def fit_roster() -> list[PlayerRecord]:
 @pytest.mark.parametrize(
     "priority, expected", [("singles", 45), ("doubles", 100), ("both", 76.25)]
 )
-def test_priority_weights_the_ranking_score(
+def test_priority_weights_the_athletic_score(
     fit_roster: list[PlayerRecord],
     priority: str,
     expected: float,
@@ -53,7 +53,7 @@ def test_priority_weights_the_ranking_score(
         ),
         fit_roster,
     )
-    assert result.ranking_score == expected
+    assert result.athletic_score == expected
 
 
 @pytest.mark.parametrize(
@@ -120,10 +120,42 @@ def test_missing_relevant_ratings_cannot_pass_a_required_fit(
     profile: PlayerProfile = PlayerProfile(
         athletic_priority="singles", singles_rating=10
     )
-    assert calculate_athletic_fit(profile, fit_roster).ranking_score == 57.5
+    assert calculate_athletic_fit(profile, fit_roster).athletic_score == 57.5
     profile.singles_required = True
     profile.singles_start_year = "freshman"
     profile.singles_rating = None
     result: AthleticFit = calculate_athletic_fit(profile, fit_roster)
     assert result.ranking_score is None
     assert not result.eligible
+
+
+@pytest.mark.parametrize(
+    "priority, athletic, average, strength, recommendation",
+    [
+        ("singles", 45.0, 12.5, 78.125, 61.56),
+        ("doubles", 100.0, 13.5, 84.375, 92.19),
+        ("both", 76.25, 13.0, 81.25, 78.75),
+    ],
+)
+def test_recommendation_score_balances_fit_with_priority_team_strength(
+    fit_roster: list[PlayerRecord],
+    priority: str,
+    athletic: float,
+    average: float,
+    strength: float,
+    recommendation: float,
+) -> None:
+    """Use worked 50/50 examples on a common scale without changing playing fit."""
+    result: AthleticFit = calculate_athletic_fit(
+        PlayerProfile(
+            athletic_priority=priority,
+            athletic_fit_weight=0.5,
+            singles_rating=9.5,
+            doubles_rating=14,
+        ),
+        fit_roster,
+    )
+    assert result.athletic_score == athletic
+    assert result.team_average_utr == average
+    assert result.team_strength_score == strength
+    assert result.ranking_score == recommendation

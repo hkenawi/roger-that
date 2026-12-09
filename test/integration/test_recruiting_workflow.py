@@ -127,8 +127,12 @@ def test_profile_normalizes_state_codes_and_keeps_degree_scope(
         },
     )
     results: ProgramSearch = find_matching_programs(dataset, profile)
+    matches: list[ProgramCandidate] = list(results.programs)
+    while results.next_offset is not None:
+        results = find_matching_programs(dataset, profile, offset=results.next_offset)
+        matches.extend(results.programs)
     lamar: ProgramCandidate = next(
-        item for item in results.programs if item.college == "Lamar University"
+        item for item in matches if item.college == "Lamar University"
     )
     assert lamar.team == "Women"
     assert lamar.institutions[0].cost.tuition_and_fees == 8642

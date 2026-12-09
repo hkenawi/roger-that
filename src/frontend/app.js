@@ -7,7 +7,7 @@ const SCHOOL_CARD_LIMIT = 3;
 const $ = (selector) => document.querySelector(selector);
 const state = { session: null, busy: false, pendingMessage: null, hiddenProgramIds: new Set() };
 const money = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
-const numericFields = new Set(["annual_budget", "singles_rating", "doubles_rating"]);
+const numericFields = new Set(["annual_budget", "singles_rating", "doubles_rating", "athletic_fit_weight"]);
 const arrayFields = new Set(["states", "divisions"]);
 
 function element(tag, className, text) {
@@ -90,6 +90,13 @@ function renderMessages() {
   });
   container.scrollTop = container.scrollHeight;
 }
+function formatRankingBalance(weight) {
+  const fit = Math.round(weight * 100);
+  return `${fit}% fit / ${100 - fit}% team strength`;
+}
+function updateRankingBalanceLabel() {
+  $("#ranking-balance-value").textContent = formatRankingBalance(Number($("#ranking-balance").value));
+}
 function renderProfile() {
   const form = $("#profile-form");
   Object.entries(state.session.profile).forEach(([key, value]) => {
@@ -98,6 +105,7 @@ function renderProfile() {
     if (Array.isArray(value)) field.value = value.join(", ");
     else field.value = value === null ? "" : value;
   });
+  updateRankingBalanceLabel();
   $("#reanalysis").hidden = !state.session.analysis_stale || !form.hidden;
   const profile = state.session.profile;
   const summary = $("#profile-summary");
@@ -106,6 +114,7 @@ function renderProfile() {
     ["Recruit", [profile.name, profile.team ? `${profile.team}'s tennis` : null].filter(Boolean).join(" · ")],
     ["Arrival", profile.arrival_season],
     ["UTR", [profile.singles_rating !== null ? `Singles ${profile.singles_rating}` : null, profile.doubles_rating !== null ? `Doubles ${profile.doubles_rating}` : null].filter(Boolean).join(" · ")],
+    ["Ranking balance", formatRankingBalance(profile.athletic_fit_weight)],
     ["Athletic priority", profile.athletic_priority || "Not set"],
     ["Must-play requirements", [profile.singles_required ? `Singles, ${profile.singles_start_year || "start year not set"}` : null, profile.doubles_required ? `Doubles, ${profile.doubles_start_year || "start year not set"}` : null].filter(Boolean).join(" · ") || "None specified"],
     ["Subject / major", profile.major],
@@ -166,7 +175,10 @@ function renderPrograms() {
     const opportunity = comparison.opportunity;
     const athleticFit = comparison.athletic_fit;
     const scorePriority = opportunity.discipline === "both" ? athleticFit.priority : opportunity.discipline;
-    const displayedScore = opportunity.discipline === "both" ? athleticFit.ranking_score : opportunity.score;
+    const displayedScore = opportunity.discipline === "both" ? athleticFit.athletic_score : opportunity.score;
+    const ranking = entry.details.athletic_fit;
+    card.append(element("p", "ranking-score", `Recommendation score: ${ranking.ranking_score === null ? "Unavailable" : `${ranking.ranking_score.toFixed(1)} / 100`}`));
+    card.append(element("p", "muted", `${formatRankingBalance(ranking.athletic_weight)} · Team average UTR: ${ranking.team_average_utr === null ? "Unavailable" : ranking.team_average_utr.toFixed(2)}`));
     const score = element("section", "score-block");
     score.append(element("h4", "", "Recruiting opportunity score"));
     score.append(element("p", "cost", displayedScore === null ? "Unavailable" : `${displayedScore.toFixed(1)} / 100`));
@@ -227,7 +239,9 @@ function renderShortlist() {
       ["Average singles UTR", average(details.average_singles_utr, details.singles_rating_count)],
       ["Average doubles UTR", average(details.average_doubles_utr, details.doubles_rating_count)],
       ["Seniors graduating (assumed)", String(details.opportunity.senior_count)],
-      ["Your playing score", details.athletic_fit.ranking_score === null ? "Unavailable" : `${details.athletic_fit.ranking_score.toFixed(1)} / 100`],
+      ["Your playing score", details.athletic_fit.athletic_score === null ? "Unavailable" : `${details.athletic_fit.athletic_score.toFixed(1)} / 100`],
+      ["Recommendation score", details.athletic_fit.ranking_score === null ? "Unavailable" : `${details.athletic_fit.ranking_score.toFixed(1)} / 100`],
+      ["Ranking balance", formatRankingBalance(details.athletic_fit.athletic_weight)],
       ["Ranking priority", details.athletic_fit.priority],
     ];
     rows.forEach(([label, value]) => {
@@ -302,6 +316,7 @@ async function sendMessage(query) {
   }
   finally {setBusy(false); renderMessages(); $("#query").focus();}
 }
+$("#ranking-balance").addEventListener("input", updateRankingBalanceLabel);
 $("#chat-form").addEventListener("submit", event => {event.preventDefault(); sendMessage($("#query").value);});
 $("#query").addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {event.preventDefault(); sendMessage(event.target.value);}

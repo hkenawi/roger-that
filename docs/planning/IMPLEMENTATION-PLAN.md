@@ -154,6 +154,23 @@ credential restrictions remain meaningful when supplied by the user. Graduate
 study is outside the current conversational product scope; general historical
 data/comparison support does not imply graduate recruiting is offered.
 
+### Balanced recommendation ranking — December 9, 2026
+
+Recommendation scores now blend athletic fit and team strength, initially 50/50.
+A saved athletic_fit_weight between 0 and 1 controls fit's share; team strength
+gets the remainder. The profile exposes a Ranking balance slider in 10 percentage
+point steps, and conversational edits can save an explicit fractional weight.
+
+Team strength is the known full-roster mean UTR / 16 * 100, bounded to 0–100.
+Singles or doubles priority selects that discipline; both equally averages the
+two discipline means, without letting unequal sample counts change the weights.
+Unknown inputs remain unknown. The original playing score remains separate.
+Hard criteria and required-discipline thresholds are applied independently of the
+blend, including when the balance favors team strength exclusively. Discovery
+sorts all eligible schools before pagination; the shortlist uses the same score.
+Saved shortlist scores and order reflect current preferences, while historical
+assessment calculations retain their original profile. See ADR 0034.
+
 ## 1. Application description
 
 Roger is a conversational college-tennis recruiting adviser for freshman and

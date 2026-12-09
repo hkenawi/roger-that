@@ -223,6 +223,20 @@ A 0–100 assessment of a recruit's athletic fit for a named team under stated
 rating and turnover assumptions, with the relevant discipline identified.
 _Avoid_: Selection probability, admission odds, guaranteed roster place.
 
+**Team strength score**:
+A 0–100 representation of average roster UTR in the recruit's prioritized
+discipline or disciplines.
+_Avoid_: Playing fit, selection probability.
+
+**Recommendation score**:
+The recruit's chosen weighted balance of athletic fit and team strength, used to
+order eligible schools for consideration.
+_Avoid_: Playing score, selection probability.
+
+**Ranking balance**:
+The relative importance the recruit assigns to athletic fit versus team strength
+when ordering eligible programs.
+
 **Assumed senior departure**:
 A senior treated as leaving for a comparison scenario without confirmation of
 that player's actual departure.

@@ -95,6 +95,7 @@ def test_required_fit_filters_discovery_but_keeps_direct_school_research_availab
 ) -> None:
     """A strong doubles score does not admit a team failing required singles fit."""
     profile: PlayerProfile = create_search_profile("doubles")
+    profile.athletic_fit_weight = 0.0
     profile.singles_required = True
     profile.singles_start_year = "freshman"
     result: ProgramSearch = find_matching_programs(ranked_dataset, profile)
@@ -103,3 +104,29 @@ def test_required_fit_filters_discovery_but_keeps_direct_school_research_availab
     direct: ProgramSearch = find_matching_programs(ranked_dataset, profile, "Alpha")
     assert direct.programs[0].college == "Alpha"
     assert not direct.programs[0].athletic_fit.eligible
+
+
+@pytest.mark.parametrize(
+    "weight, expected",
+    [(0.0, ["Zulu", "Alpha"]), (0.5, ["Zulu", "Alpha"]), (1.0, ["Alpha", "Zulu"])],
+)
+def test_balanced_stronger_team_can_outrank_the_easiest_team(
+    ranked_dataset: RecruitingDataset,
+    weight: float,
+    expected: list[str],
+) -> None:
+    """Higher playing fit alone must not always win the recommendation order."""
+    players: list[PlayerRecord] = [
+        player.model_copy(update={"singles": rating, "doubles": rating})
+        for player, rating in zip(ranked_dataset.players, (2.0, 9.0), strict=True)
+    ]
+    sample: RecruitingDataset = replace(
+        ranked_dataset,
+        players=players,
+        players_by_program={},
+        majors_by_institution={},
+    )
+    profile: PlayerProfile = create_search_profile("both")
+    profile.athletic_fit_weight = weight
+    result: ProgramSearch = find_matching_programs(sample, profile)
+    assert [program.college for program in result.programs] == expected

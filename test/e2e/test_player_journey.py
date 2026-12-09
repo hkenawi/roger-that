@@ -275,6 +275,26 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     assert page.locator("#messages .tool-call").count() == 4
     page.locator("#messages .tool-call summary").first.click()
     page.locator("#messages .tool-call pre").first.wait_for()
+    page.get_by_role("button", name="Edit profile", exact=True).click()
+    balance: Locator = page.locator("#ranking-balance")
+    balance.focus()
+    balance.press("Home")
+    balance.press("ArrowRight", no_wait_after=True)
+    assert (
+        page.locator("#ranking-balance-value").inner_text()
+        == "10% fit / 90% team strength"
+    )
+    page.get_by_role("button", name="Save profile", exact=True).click()
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    assert (
+        "10% fit / 90% team strength" in page.locator("#profile-summary").inner_text()
+    )
+    page.reload()
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    assert balance.input_value() == "0.1"
+    assert (
+        "10% fit / 90% team strength" in page.locator("#profile-summary").inner_text()
+    )
     page.evaluate("window.scrollTo(0, 0)")
     page.screenshot(path="/private/tmp/roger-updated-desktop.png", full_page=True)
     page.set_viewport_size({"width": 390, "height": 844})

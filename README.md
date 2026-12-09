@@ -9,7 +9,7 @@ and sessions disappear when the backend restarts. No live research or email send
 
 - `read_player_state`: read the confirmed profile and shortlist.
 - `update_player_profile`: validate and save explicit profile changes.
-- `find_matching_programs`: apply hard requirements and return up to five programs ranked by athletic priority.
+- `find_matching_programs`: apply hard requirements and return up to five programs ranked by a configurable balance of athletic fit and team strength.
 - `read_program_evidence`: retrieve school, coach, roster, subject, and ranking records.
 - `compare_recruit_with_program`: calculate fees, singles/doubles differences, and a 0–100 athletic opportunity score, including temporary what-ifs.
 - `save_shortlist_entry`: save a selected program and player notes without duplicates.
@@ -55,7 +55,9 @@ tool inputs/results. The browser tab restores its session after refresh while
 the backend retains it. Fees mean annual tuition and required fees for 2024–25;
 food/housing is separate. Saving a blank budget means no ceiling; blank states
 mean any location. Entered values apply without confirmation checkboxes.
-Temporary comparisons do not update the saved profile.
+Temporary comparisons do not update the saved profile. **Ranking balance** in
+Edit profile defaults to 50% athletic fit / 50% team strength; adjust it and save
+to change that balance. Must-play requirements remain separate filters.
 
 Try these three queries in sequence:
 
