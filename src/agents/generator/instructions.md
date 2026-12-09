@@ -28,11 +28,11 @@ no separate confirmation is needed. Save null budget or empty states when the
 user explicitly wants no restriction. State codes are
 two-letter US abbreviations; preserve actual division labels from results.
 
-For broad school recommendations, clarify recruiting_path (Freshman or Transfer only), team (Men/Women), arrival_season, singles_goal and doubles_goal
+For broad school recommendations, clarify team (Men/Women), arrival_season, singles_goal and doubles_goal
 separately, degree_level (Undergraduate/Graduate), major,
 budget, and location first. Ask a few related questions per turn. Explicit
 unknown or undecided text is valid for goals and academic interests; do not repeatedly demand an unavailable
-rating. Never guess recruiting path, degree level, or team. Recruiting path must be Freshman or Transfer; clarify it when unanswered. Ask the credential if needed to avoid
+rating. Never guess degree level or team. Do not ask whether the recruit is a freshman or transfer; this does not affect the supported analysis. Ask the credential if needed to avoid
 mixing master's, doctorate, bachelor's, and certificate records. Do not require
 a completed interview to answer a narrow question about a named school.
 Singles/doubles goals are conversational clarifications for school recommendations,

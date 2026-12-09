@@ -55,17 +55,12 @@ def test_unchanged_profile_edit_cannot_clear_an_outdated_assessment() -> None:
     assert session.assessments[0].profile.annual_budget is None
 
 
-@pytest.mark.parametrize("path", ["Freshman", "Transfer"])
-def test_recruiting_path_accepts_only_freshman_or_transfer(path: str) -> None:
-    """Save either supported route and reject the removed undecided choice."""
+def test_profiles_do_not_collect_or_require_recruiting_path() -> None:
+    """A descriptive recruit label must not block program discovery."""
     store: SessionStore = SessionStore()
     session: PlayerSession = store.create_session()
-    assert (
-        store.update_profile(session.id, {"recruiting_path": path}).recruiting_path
-        == path
-    )
-    with pytest.raises(ValueError):
-        store.update_profile(session.id, {"recruiting_path": "undecided"})
+    assert "recruiting_path" not in session.profile.model_dump()
+    assert "recruiting_path" not in session.profile.list_missing_interview_fields()
 
 
 def test_conversational_profile_values_keep_goals_and_degree_credential() -> None:
@@ -75,7 +70,6 @@ def test_conversational_profile_values_keep_goals_and_degree_credential() -> Non
     profile: PlayerProfile = store.update_profile(
         session.id,
         {
-            "recruiting_path": "freshman",
             "team": "men",
             "degree_level": "undergraduate",
             "credential": "Bachelor's degree",
@@ -83,7 +77,6 @@ def test_conversational_profile_values_keep_goals_and_degree_credential() -> Non
             "doubles_goal": "undecided",
         },
     )
-    assert profile.recruiting_path == "Freshman"
     assert profile.team == "Men"
     assert profile.degree_level == "Undergraduate"
     assert profile.credential == "Bachelor's degree"

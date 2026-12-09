@@ -12,12 +12,6 @@ tennis evidence, and athletic opportunity assessments.
 A tennis player seeking a first college program or a transfer destination.
 _Avoid_: Prospect, candidate (when referring to the player).
 
-**Freshman recruit**:
-A recruit seeking to join a college program as an entering freshman.
-
-**Transfer recruit**:
-A recruit already in college who is considering another college program.
-
 **Player profile**:
 The recruit's stated circumstances, tennis and academic information, goals, and
 school preferences.

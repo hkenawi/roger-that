@@ -134,7 +134,6 @@ async def test_real_agent_recommends_supported_programs_after_complete_interview
         session.id,
         {
             "name": "Jordan",
-            "recruiting_path": "Freshman",
             "team": "Men",
             "arrival_season": "Fall 2027",
             "singles_goal": "compete for a roster place",
@@ -307,7 +306,6 @@ async def test_real_agent_finishes_pending_search_after_goal_clarification(
     store.update_profile(
         session.id,
         {
-            "recruiting_path": "Freshman",
             "team": "Men",
             "arrival_season": "Fall 2027",
             "singles_rating": 11,

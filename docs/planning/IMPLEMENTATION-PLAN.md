@@ -87,6 +87,13 @@ Raw messages, profile values, tool payloads, notes, critic feedback, exception t
 and credentials are excluded from stdout. Trace batches may appear slightly after
 the corresponding operation. Abrupt shutdown may lose buffered telemetry.
 
+### Profile simplification — December 9, 2026
+
+Recruiting path has been removed from the profile, tool input fields, and
+recommendation interview. Freshman/transfer status did not affect matching or
+opportunity calculations, so collecting it added an unnecessary question.
+Historical requirements to collect that field are superseded by this update.
+
 ## 1. Application description
 
 Roger is a conversational college-tennis recruiting adviser for freshman and
@@ -96,7 +103,7 @@ available school and tennis evidence, maintain a shortlist, and refine their sch
 
 The initial journey is:
 
-1. Establish the player's recruiting path (Freshman or Transfer), team category,
+1. Establish the player's team category,
    arrival season, ratings, academic interest, and financial/geographic
    requirements through the profile. Ask about separate singles/doubles goals
    conversationally when school recommendations are requested. Ask for optional

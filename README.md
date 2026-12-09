@@ -1,6 +1,6 @@
 # Roger
 
-Roger helps freshman and transfer college-tennis recruits explore programs,
+Roger helps college-tennis recruits explore programs,
 compare schools and athletic opportunity using available program data, and
 maintain a shortlist. Facts are historical, ratings may be generated,
 and sessions disappear when the backend restarts. No live research or email sending.
@@ -52,7 +52,7 @@ Temporary comparisons do not update the saved profile.
 
 Try these three queries in sequence:
 
-1. “I'm Jordan, a freshman recruit for men's tennis in Fall 2027. My self-reported singles UTR is 11 and doubles UTR is 12; My singles goal is to compete for a roster place, and my doubles goal is undecided. I want a bachelor's in Computer Science, require Texas, am a Texas resident, and have a $60,000 annual tuition-and-required-fees ceiling. Recommend up to five programs.” Expect clarified or saved profile facts and bounded eligible options with snapshot limitations.
+1. “I'm Jordan, recruiting for men's tennis in Fall 2027. My self-reported singles UTR is 11 and doubles UTR is 12; My singles goal is to compete for a roster place, and my doubles goal is undecided. I want a bachelor's in Computer Science, require Texas, am a Texas resident, and have a $60,000 annual tuition-and-required-fees ceiling. Recommend up to five programs.” Expect clarified or saved profile facts and bounded eligible options with snapshot limitations.
 2. “What if my tuition-and-required-fees ceiling were $50,000 for Baylor? Keep this temporary and compare singles and doubles separately.” Expect the $58,100 snapshot fee to exceed that ceiling by $8,100, without changing the saved $60,000 budget or guaranteeing lineup positions.
 3. “Save Baylor to my shortlist with the note 'Ask about Computer Science'.” Refresh and confirm the program, note, profile, and previous comparison remain. Then ask: “Change my confirmed budget to $45,000. Just save it for now.” Expect the new budget to be saved and Roger to offer updated analysis without running it automatically.
 

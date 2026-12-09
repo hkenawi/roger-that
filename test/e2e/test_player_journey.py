@@ -178,10 +178,7 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         "location_confirmed",
     ):
         assert form.locator(f'[name="{field}"]').count() == 0
-    assert form.locator('[name="recruiting_path"] option').all_text_contents() == [
-        "Freshman",
-        "Transfer",
-    ]
+    assert form.locator('[name="recruiting_path"]').count() == 0
     for key, value in {
         "name": "Jordan",
         "singles_rating": "11",
@@ -195,7 +192,6 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         form.locator(f'[name="{key}"]').fill(value)
     for key, value in {
         "team": "Men",
-        "recruiting_path": "Freshman",
         "degree_level": "Undergraduate",
     }.items():
         form.locator(f'[name="{key}"]').select_option(value)

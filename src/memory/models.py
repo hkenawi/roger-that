@@ -23,13 +23,6 @@ class DegreeLevel(StrEnum):
     GRADUATE = WORKBOOK.labels.GRADUATE.value
 
 
-class RecruitingPath(StrEnum):
-    """Distinguish freshman and transfer recruiting without inferring a route."""
-
-    FRESHMAN = "Freshman"
-    TRANSFER = "Transfer"
-
-
 class TeamCategory(StrEnum):
     MEN = WORKBOOK.labels.MEN.value
     WOMEN = WORKBOOK.labels.WOMEN.value
@@ -44,7 +37,6 @@ class ProfileField(StrEnum):
     """Constrain profile-tool edits to the exact supported field names."""
 
     NAME = "name"
-    RECRUITING_PATH = "recruiting_path"
     TEAM = "team"
     ARRIVAL_SEASON = "arrival_season"
     SINGLES_GOAL = "singles_goal"
@@ -69,7 +61,6 @@ class ProfileVocabulary:
     """Expose domain choices without repeating shared string literals."""
 
     fields: type[ProfileField] = ProfileField
-    paths: type[RecruitingPath] = RecruitingPath
     degrees: type[DegreeLevel] = DegreeLevel
     teams: type[TeamCategory] = TeamCategory
     strengths: type[CriterionStrength] = CriterionStrength
@@ -83,7 +74,6 @@ class PlayerProfile(BaseModel):
 
     model_config: ConfigDict = ConfigDict(extra="forbid", validate_assignment=True)
     name: str | None = None
-    recruiting_path: RecruitingPath | None = None
     team: TeamCategory | None = None
     arrival_season: str | None = None
     singles_goal: str | None = None
@@ -103,7 +93,6 @@ class PlayerProfile(BaseModel):
     divisions: list[str] = Field(default_factory=list)
 
     @field_validator(
-        PROFILE.fields.RECRUITING_PATH,
         PROFILE.fields.TEAM,
         PROFILE.fields.DEGREE_LEVEL,
         mode="before",
@@ -113,7 +102,6 @@ class PlayerProfile(BaseModel):
         """Accept casing differences while retaining the same supported choices."""
         if isinstance(value, str):
             choices: tuple[type[StrEnum], ...] = (
-                PROFILE.paths,
                 PROFILE.teams,
                 PROFILE.degrees,
             )
@@ -140,7 +128,6 @@ class PlayerProfile(BaseModel):
     def list_missing_interview_fields(self) -> list[str]:
         """Identify unanswered broad-discovery topics; explicit unknowns count."""
         required: tuple[str, ...] = (
-            PROFILE.fields.RECRUITING_PATH,
             PROFILE.fields.TEAM,
             PROFILE.fields.ARRIVAL_SEASON,
             PROFILE.fields.SINGLES_GOAL,

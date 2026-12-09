@@ -89,7 +89,7 @@ function renderProfile() {
   const summary = $("#profile-summary");
   summary.replaceChildren();
   const fields = [
-    ["Recruit", [profile.name, profile.recruiting_path, profile.team ? `${profile.team}'s tennis` : null].filter(Boolean).join(" · ")],
+    ["Recruit", [profile.name, profile.team ? `${profile.team}'s tennis` : null].filter(Boolean).join(" · ")],
     ["Arrival", profile.arrival_season],
     ["UTR", [profile.singles_rating !== null ? `Singles ${profile.singles_rating}` : null, profile.doubles_rating !== null ? `Doubles ${profile.doubles_rating}` : null].filter(Boolean).join(" · ")],
     ["Academics", [profile.degree_level, profile.major].filter(Boolean).join(" · ")],
