@@ -19,6 +19,7 @@ from src.memory.models import (
     PROFILE,
     PlayerProfile,
 )
+from src.recruiting_data.divisions import normalize_division_group
 from src.recruiting_data.fit import (
     AthleticFit,
     calculate_athletic_fit,
@@ -229,7 +230,7 @@ def find_matching_programs(
             if (
                 not school_query
                 and profile.divisions
-                and program.division not in profile.divisions
+                and normalize_division_group(program.division) not in profile.divisions
             ):
                 continue
             institutions: list[InstitutionComparison] = []

@@ -16,6 +16,7 @@ from pydantic import (
 
 from src.config.constants import MessageRole
 from src.recruiting_data.constants import WORKBOOK
+from src.recruiting_data.divisions import normalize_division_group
 
 
 class DegreeLevel(StrEnum):
@@ -153,6 +154,12 @@ class PlayerProfile(BaseModel):
     def normalize_residency_state(cls, value: str | None) -> str | None:
         """Normalize an explicit state without inferring residency from location."""
         return value.strip().upper() or None if value is not None else None
+
+    @field_validator(PROFILE.fields.DIVISIONS)
+    @classmethod
+    def normalize_division_choices(cls, values: list[str]) -> list[str]:
+        """Store canonical division groups for form, chat, and legacy selections."""
+        return list(dict.fromkeys(normalize_division_group(value) for value in values))
 
     @field_validator("states")
     @classmethod

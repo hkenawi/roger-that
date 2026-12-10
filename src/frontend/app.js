@@ -130,7 +130,10 @@ function renderProfile() {
     ["Athletic priority", profile.athletic_priority || "Not set"],
     ["Must-play requirements", [profile.singles_required ? `Singles, ${profile.singles_start_year || "start year not set"}` : null, profile.doubles_required ? `Doubles, ${profile.doubles_start_year || "start year not set"}` : null].filter(Boolean).join(" · ") || "None specified"],
     ["Subject / major", profile.major],
-    ["Required divisions", profile.divisions.join(", ") || "Any division"],
+    ["Required divisions", profile.divisions.map(value => {
+      const option = Array.from(form.querySelectorAll('input[name="divisions"]')).find(field => field.value === value);
+      return option ? option.parentElement.textContent.trim() : value;
+    }).join(", ") || "Any division"],
     ["Location", profile.states.length ? `${profile.states.join(", ")} (${profile.location_strength})` : "Any location"],
     ["Annual fees budget", profile.annual_budget === null ? "No ceiling set" : money.format(profile.annual_budget)],
   ];

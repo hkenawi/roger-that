@@ -332,19 +332,26 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     divisions: Locator = form.get_by_role(
         "group", name="Required divisions", exact=True
     )
+    assert divisions.locator("label").all_text_contents() == [
+        "D1",
+        "D2",
+        "D3",
+        "NAIA",
+        "NJCAA",
+    ]
     assert divisions.get_by_role("checkbox", checked=True).count() == 0
-    divisions.get_by_role("checkbox", name="NCAA DI", exact=True).check()
-    divisions.get_by_role("checkbox", name="NCAA DII", exact=True).check()
+    divisions.get_by_role("checkbox", name="D1", exact=True).check()
+    divisions.get_by_role("checkbox", name="D2", exact=True).check()
     page.get_by_role("button", name="Save profile", exact=True).click()
     page.wait_for_function("!document.querySelector('#send').disabled")
-    assert "NCAA DI, NCAA DII" in page.locator("#profile-summary").inner_text()
+    assert "D1, D2" in page.locator("#profile-summary").inner_text()
     page.reload()
     page.wait_for_function("!document.querySelector('#send').disabled")
     page.get_by_role("button", name="Edit profile", exact=True).click()
-    assert divisions.get_by_role("checkbox", name="NCAA DI", exact=True).is_checked()
-    assert divisions.get_by_role("checkbox", name="NCAA DII", exact=True).is_checked()
-    divisions.get_by_role("checkbox", name="NCAA DI", exact=True).uncheck()
-    divisions.get_by_role("checkbox", name="NCAA DII", exact=True).uncheck()
+    assert divisions.get_by_role("checkbox", name="D1", exact=True).is_checked()
+    assert divisions.get_by_role("checkbox", name="D2", exact=True).is_checked()
+    divisions.get_by_role("checkbox", name="D1", exact=True).uncheck()
+    divisions.get_by_role("checkbox", name="D2", exact=True).uncheck()
     page.get_by_role("button", name="Save profile", exact=True).click()
     page.wait_for_function("!document.querySelector('#send').disabled")
     page.reload()

@@ -183,3 +183,41 @@ def test_overall_rank_uses_both_profile_sliders(
     result: ProgramSearch = find_matching_programs(sample, profile)
     assert [program.college for program in result.programs] == expected
     assert all(program.recommendation.score is not None for program in result.programs)
+
+
+@pytest.mark.parametrize(
+    "selected, source_division",
+    [
+        ("D1", "NCAA DI"),
+        ("D2", "NCAA DII"),
+        ("D2", "NCAA DII (provisional)"),
+        ("D3", "NCAA DIII"),
+        ("D3", "NCAA DIII (reclassifying)"),
+        ("NAIA", "NAIA"),
+        ("NJCAA", "NJCAA"),
+        ("NJCAA", "NJCAA DI"),
+        ("NCAA DII", "NCAA DII (provisional)"),
+    ],
+)
+def test_division_groups_include_status_variants_and_exclude_other_groups(
+    ranked_dataset: RecruitingDataset,
+    selected: str,
+    source_division: str,
+) -> None:
+    """Five user choices include subdivision/status labels without widening filters."""
+    programs: list[ProgramRecord] = [
+        program.model_copy(update={"division": division})
+        for program, division in zip(
+            ranked_dataset.programs.values(),
+            (source_division, "Unclassified"),
+            strict=True,
+        )
+    ]
+    sample: RecruitingDataset = replace(
+        ranked_dataset,
+        programs={program.id: program for program in programs},
+    )
+    profile: PlayerProfile = create_search_profile("both")
+    profile.divisions = [selected]
+    result: ProgramSearch = find_matching_programs(sample, profile)
+    assert [program.college for program in result.programs] == ["Alpha"]
