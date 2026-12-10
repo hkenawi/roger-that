@@ -147,3 +147,7 @@ textarea {resize:vertical;line-height:1.6}
 #ranking-balance {appearance:none;background:var(--line);height:4px;border:0}
 #ranking-balance::-webkit-slider-thumb {appearance:none;width:14px;height:20px;background:var(--green);border:0;border-radius:0}
 #ranking-balance::-moz-range-thumb {width:14px;height:20px;background:var(--green);border:0;border-radius:0}
+
+#fit-assessment {width:min(720px,calc(100% - 32px));max-height:85dvh;overflow:auto;border:1px solid var(--line);padding:26px;background:white;color:var(--ink)}
+#fit-assessment::backdrop {background:#10271f66}
+#fit-assessment>.panel-heading {border-bottom:2px solid var(--green);padding-bottom:18px}

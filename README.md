@@ -9,7 +9,7 @@ and sessions disappear when the backend restarts. No live research or email send
 
 - `read_player_state`: read the confirmed profile and shortlist.
 - `update_player_profile`: validate and save explicit profile changes.
-- `find_matching_programs`: apply hard requirements and return up to five programs ranked by a configurable balance of athletic fit and team strength.
+- `find_matching_programs`: apply hard requirements and return up to five programs ranked by a configurable blend of overall academics, tennis strength, and athletic fit.
 - `read_program_evidence`: retrieve school, coach, roster, subject, and ranking records.
 - `compare_recruit_with_program`: calculate fees, singles/doubles differences, and a 0–100 athletic opportunity score, including temporary what-ifs.
 - `save_shortlist_entry`: save a selected program and player notes without duplicates.
@@ -23,6 +23,8 @@ and sessions disappear when the backend restarts. No live research or email send
 - pytest model checks: run fixed program-data scenarios with deterministic checks and explicit real-model cases (`test/integration/test_agent_evaluations.py`, `test/integration/test_recruiting_workflow.py`).
 
 ## Usage
+
+Use Edit profile to balance academics against tennis strength, then choose how much athletic fit contributes to recommendations. Both sliders default to 50%. Select Assess fit on a school for singles, doubles and combined details.
 
 Try these three queries in sequence:
 

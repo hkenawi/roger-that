@@ -4,6 +4,7 @@ These checks exercise genuine tool selection and holistic review, separately fro
 fast deterministic orchestration tests. Credentials and quota are required; no
 exact prose or subjective school ordering is prescribed."""
 
+import re
 import pytest
 
 from pydantic import JsonValue
@@ -14,7 +15,9 @@ from src.memory.store import SessionStore
 from src.config import ApplicationSettings
 from src.memory.store import PlayerSession
 from src.observability import configure_tracing
+from src.recruiting_data.fit import AthleticFit
 from src.agents.runner import RecruitingTurnRunner
+from src.recruiting_data.lookups import ProgramSearch
 from src.agents.critic.agent import create_critic_agent
 from src.recruiting_data.models import RecruitingDataset
 from src.agents.generator.agent import create_generator_agent
@@ -158,12 +161,23 @@ async def test_real_agent_recommends_supported_programs_after_complete_interview
         "Recommend up to five matching programs using my complete saved profile. "
         "Explain the evidence and limitations, and offer more options if available.",
     )
+    assert "athletic fit score" not in result.message.lower()
+    assert "opportunity score" not in result.message.lower()
     assert result.review_status == "passed"
     assert result.candidate is not None
     assert 1 <= len(result.candidate.program_ids) <= 5
     assert any(call.name == "find_matching_programs" for call in result.tool_calls)
-    assert any(
-        call.name == "compare_recruit_with_program" for call in result.tool_calls
+    searches: list[ProgramSearch] = [
+        ProgramSearch.model_validate(call.result)
+        for call in result.tool_calls
+        if call.name == "find_matching_programs" and call.succeeded
+    ]
+    assert searches
+    assert (
+        result.candidate.program_ids
+        == [program.program_id for program in searches[-1].programs][
+            : len(result.candidate.program_ids)
+        ]
     )
     assert all(
         dataset.programs[key].team == "Men" for key in result.candidate.program_ids
@@ -210,12 +224,33 @@ async def test_real_agent_explains_requested_opportunity_score(
         for call in result.tool_calls
         if call.name == "compare_recruit_with_program" and call.succeeded
     ]
-    assert comparisons
-    assert comparisons[-1].opportunity.discipline == discipline
-    assert comparisons[-1].opportunity.score is not None
+    searches: list[ProgramSearch] = [
+        ProgramSearch.model_validate(call.result)
+        for call in result.tool_calls
+        if call.name == "find_matching_programs" and call.succeeded
+    ]
+    # A named lookup already contains all discipline scores; another tool is optional.
+    assert comparisons or (searches and searches[-1].programs), result.message
+    if comparisons:
+        assert comparisons[-1].opportunity.discipline == discipline
+        score: float | None = comparisons[-1].opportunity.score
+    else:
+        fit: AthleticFit = searches[-1].programs[0].athletic_fit
+        score = {
+            "both": fit.opportunity.score,
+            "singles": fit.singles_score,
+            "doubles": fit.doubles_score,
+        }[discipline]
+    assert score is not None
+    assert any(
+        re.search(rf"(?<![\d.]){re.escape(value)}(?![\d.])", result.message)
+        for value in (f"{score:.2f}", f"{score:.1f}")
+    ), result.message
     assert "senior" in result.message.lower()
     assert "assum" in result.message.lower()
-    assert "%" not in result.message
+    assert (
+        re.search(r"score[^\n.]{0,25}\d+(?:\.\d+)?\s*%", result.message, re.I) is None
+    )
     assert "workbook" not in result.message.lower()
     assert "searched the web" not in result.message.lower()
 

@@ -46,7 +46,8 @@ and cannot be satisfied by associate or certificate records.
 
 For ranked school recommendations, distinguish athletic priority from independent
 must-play requirements. Verify best-to-worst order and scores against the
-athletic_fit results. Singles/doubles priority uses that discipline's score; both
+recommendation.score results. The athletic-fit component uses the selected
+singles/doubles priority; both
 uses equal weights. Senior turnover and strength in another discipline cannot
 compensate for a failed must-play UTR requirement. A freshman start permits no
 shortfall. Only explicit sophomore/junior willingness permits up to 0.5 UTR below
@@ -55,3 +56,12 @@ improvement and make clear that improvement and playing time are not guaranteed.
 Missing playing timing must be clarified before using an allowance. A named-school
 comparison may discuss a team failing requirements, but must not present it as an
 eligible broad recommendation.
+
+Initial recommendations must follow the tool's recommendation.score order and
+show only the overall recommendation score, not athletic-fit/opportunity scores.
+The two saved weights independently control academics vs tennis strength and
+athletic fit vs that school-strength blend. Academic evidence is overall
+undergraduate national ranking evidence; its normalized strength is a derived
+index, not a published percentile. Explicit fit assessments may show the
+singles, doubles and combined athletic scores with assumptions and limitations.
+Must-play gates remain independent of the ranking weights.

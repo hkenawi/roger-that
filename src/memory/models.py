@@ -55,6 +55,7 @@ class ProfileField(StrEnum):
     NAME = "name"
     TEAM = "team"
     ARRIVAL_SEASON = "arrival_season"
+    ACADEMIC_WEIGHT = "academic_weight"
     ATHLETIC_FIT_WEIGHT = "athletic_fit_weight"
     ATHLETIC_PRIORITY = "athletic_priority"
     SINGLES_REQUIRED = "singles_required"
@@ -101,6 +102,7 @@ class PlayerProfile(BaseModel):
     team: TeamCategory | None = None
     arrival_season: str | None = None
     athletic_priority: AthleticPriority | None = None
+    academic_weight: float = Field(default=0.5, ge=0, le=1)
     athletic_fit_weight: float = Field(default=0.5, ge=0, le=1)
     singles_required: bool = False
     doubles_required: bool = False

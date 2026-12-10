@@ -229,12 +229,25 @@ discipline or disciplines.
 _Avoid_: Playing fit, selection probability.
 
 **Recommendation score**:
-The recruit's chosen weighted balance of athletic fit and team strength, used to
-order eligible schools for consideration.
+The recruit's chosen balance of athletic fit and school strength, used to order
+eligible schools for consideration.
 _Avoid_: Playing score, selection probability.
 
 **Ranking balance**:
-The relative importance the recruit assigns to athletic fit versus team strength
+The relative importance the recruit assigns to overall academics versus tennis
+strength when assessing a school.
+
+**Academic strength**:
+A comparative assessment of a school's overall undergraduate academics based on
+comparable published ranking evidence.
+_Avoid_: Admission odds, major-specific ranking, published percentile.
+
+**School strength**:
+The recruit's preferred balance of overall academic strength and tennis strength.
+_Avoid_: Athletic fit.
+
+**Athletic-fit weight**:
+The relative importance the recruit assigns to playing fit versus school strength
 when ordering eligible programs.
 
 **Assumed senior departure**:

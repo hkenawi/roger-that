@@ -756,3 +756,12 @@ Web research, real sending, persistence, richer evidence, or additional agent
 roles require their own scoped decisions. Their omission does not block the
 workbook-backed discovery, comparison, shortlist, and introduction-copy workflow
 defined above.
+
+### Ranking refinement, accepted after implementation
+
+ADR 0036 supersedes the earlier fit/team-only balance: one slider blends overall
+undergraduate academics with tennis strength; a second blends that school strength
+with athletic fit. Both default to 50%. Recommendations show only the overall
+score; explicit fit assessment exposes singles, doubles and combined details.
+Comparable academic evidence stays campus-specific; missing scores are unavailable,
+not zero. Must-play gates remain independent of both sliders.

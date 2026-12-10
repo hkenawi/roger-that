@@ -41,6 +41,12 @@ from src.recruiting_data.opportunity import (
     OpportunityScore,
     calculate_opportunity_score,
 )
+from src.recruiting_data.recommendations import (
+    AcademicStrength,
+    RecommendationScore,
+    build_academic_strengths,
+    calculate_recommendation_score,
+)
 
 
 class InstitutionComparison(BaseModel):
@@ -67,6 +73,7 @@ class ProgramCandidate(BaseModel):
     sixth_rating: float | None
     source_row: int
     athletic_fit: AthleticFit
+    recommendation: RecommendationScore
 
 
 class ProgramSearch(BaseModel):
@@ -78,6 +85,7 @@ class ProgramSearch(BaseModel):
     missing_fields: list[str]
     athletic_excluded_programs: int = 0
     athletic_unavailable_programs: int = 0
+    ranking_unavailable_programs: int = 0
     excluded_institutions: int = 0
     unknown_institutions: int = 0
     lookup_only: bool = False
@@ -108,6 +116,7 @@ class ProgramComparison(BaseModel):
     ratings: RatingComparison
     opportunity: OpportunityScore
     athletic_fit: AthleticFit
+    recommendation: RecommendationScore
     limitation: str = COMPARISON.limitation
 
 
@@ -197,6 +206,10 @@ def find_matching_programs(
                 next_offset=None,
                 missing_fields=missing,
             )
+        academic_strengths: dict[str, AcademicStrength] = build_academic_strengths(
+            dataset.academic_rankings
+        )
+        ranking_unavailable: int = 0
         candidates: list[ProgramCandidate] = []
         excluded: int = 0
         unknown: int = 0
@@ -239,6 +252,15 @@ def find_matching_programs(
                     athletic_excluded += bool(athletic_fit.exclusion_reasons)
                     athletic_unavailable += bool(athletic_fit.unavailable_reasons)
                     continue
+                recommendation: RecommendationScore = calculate_recommendation_score(
+                    profile,
+                    athletic_fit,
+                    academic_strengths,
+                    [member.institution.id for member in institutions],
+                )
+                if not school_query and recommendation.score is None:
+                    ranking_unavailable += 1
+                    continue
                 candidates.append(
                     ProgramCandidate(
                         program_id=program.id,
@@ -251,14 +273,15 @@ def find_matching_programs(
                         sixth_rating=program.sixth_rating,
                         source_row=program.source.row,
                         athletic_fit=athletic_fit,
+                        recommendation=recommendation,
                     )
                 )
         if not school_query:
             candidates.sort(
                 key=lambda item: (
                     -(
-                        item.athletic_fit.ranking_score
-                        if item.athletic_fit.ranking_score is not None
+                        item.recommendation.score
+                        if item.recommendation.score is not None
                         else -1
                     ),
                     item.college.casefold(),
@@ -274,6 +297,7 @@ def find_matching_programs(
             missing_fields=[],
             athletic_excluded_programs=athletic_excluded,
             athletic_unavailable_programs=athletic_unavailable,
+            ranking_unavailable_programs=ranking_unavailable,
             excluded_institutions=excluded,
             unknown_institutions=unknown,
             lookup_only=bool(school_query),
@@ -314,20 +338,31 @@ def compare_recruit_with_program(
             return None if left is None or right is None else round(left - right, 2)
 
         athletic_fit: AthleticFit = calculate_athletic_fit(effective, players)
+        institutions: list[InstitutionComparison] = [
+            _compare_institution(dataset, effective, member)
+            for member in program.institution_ids
+        ]
         return ProgramComparison(
             program=program,
             profile=effective,
             temporary=bool(overrides),
             athletic_fit=athletic_fit,
+            recommendation=calculate_recommendation_score(
+                effective,
+                athletic_fit,
+                build_academic_strengths(dataset.academic_rankings),
+                [
+                    member.institution.id
+                    for member in institutions
+                    if not member.failures and not member.unknowns
+                ],
+            ),
             opportunity=(
                 athletic_fit.opportunity
                 if ScoreDiscipline(discipline) == SCORING.disciplines.BOTH
                 else calculate_opportunity_score(effective, players, discipline)
             ),
-            institutions=[
-                _compare_institution(dataset, effective, member)
-                for member in program.institution_ids
-            ],
+            institutions=institutions,
             ratings=RatingComparison(
                 recruit_singles=singles,
                 recruit_doubles=effective.doubles_rating,

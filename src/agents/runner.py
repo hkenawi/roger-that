@@ -140,7 +140,7 @@ class RecruitingTurnRunner:
                 item for item in ranked if item.program_id in identifiers
             ]
             if candidate.program_ids != [item.program_id for item in selected]:
-                return "Return the selected program IDs in the tool's best-to-worst athletic ranking order."
+                return "Return the selected program IDs in the tool's best-to-worst recommendation score order."
             warnings: list[str] = [
                 f"{item.college}: {warning}"
                 for item in selected

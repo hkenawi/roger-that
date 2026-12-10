@@ -72,36 +72,34 @@ def _create_session_view(
     comparisons_by_id: dict[str, ProgramComparison] = {
         comparison.program.id: comparison for comparison in programs
     }
-    shortlist: list[SavedProgramView] = [
-        SavedProgramView(
-            program_id=entry.program_id,
-            notes=entry.notes,
-            comparison=(
-                comparisons_by_id[entry.program_id]
-                if entry.program_id in comparisons_by_id
-                and comparisons_by_id[entry.program_id].temporary
-                else compare_recruit_with_program(
-                    resources.dataset,
-                    session.profile,
-                    entry.program_id,
-                )
-            ),
-            details=calculate_shortlist_details(
-                resources.dataset,
-                session.profile,
-                entry.program_id,
-            ),
-            college=resources.dataset.programs[entry.program_id].college,
-            team=resources.dataset.programs[entry.program_id].team,
+    shortlist: list[SavedProgramView] = []
+    for entry in session.shortlist.values():
+        comparison: ProgramComparison = (
+            comparisons_by_id[entry.program_id]
+            if entry.program_id in comparisons_by_id
+            and comparisons_by_id[entry.program_id].temporary
+            else compare_recruit_with_program(
+                resources.dataset, session.profile, entry.program_id
+            )
         )
-        for entry in session.shortlist.values()
-    ]
+        shortlist.append(
+            SavedProgramView(
+                program_id=entry.program_id,
+                notes=entry.notes,
+                comparison=comparison,
+                details=calculate_shortlist_details(
+                    resources.dataset, session.profile, entry.program_id, comparison
+                ),
+                college=resources.dataset.programs[entry.program_id].college,
+                team=resources.dataset.programs[entry.program_id].team,
+            )
+        )
     shortlist.sort(
         key=lambda entry: (
             not entry.details.athletic_fit.eligible,
             -(
-                entry.details.athletic_fit.ranking_score
-                if entry.details.athletic_fit.ranking_score is not None
+                entry.details.recommendation.score
+                if entry.details.recommendation.score is not None
                 else -1
             ),
             entry.college.casefold(),

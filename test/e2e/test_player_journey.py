@@ -238,18 +238,19 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     page.locator("#send").click()
     page.get_by_role("heading", name="Baylor University", exact=True).wait_for()
     page.get_by_role("link", name="View schools (1)", exact=True).click()
-    score_details: Locator = page.locator("#programs .score-details")
-    assert not score_details.evaluate("node => node.open")
-    score_details.locator("summary").click()
-    assert score_details.evaluate("node => node.open")
-    score_details.locator("summary").click()
+    assert "Recruiting opportunity score" not in page.locator("#programs").inner_text()
+    page.locator("#programs").get_by_role(
+        "button", name="Assess fit", exact=True
+    ).click()
+    assessment: Locator = page.locator("#fit-assessment")
+    assert assessment.is_visible()
+    page.screenshot(path="/private/tmp/roger-fit-assessment.png")
+    assert "Singles fit" in assessment.inner_text()
+    assert "Doubles fit" in assessment.inner_text()
+    assert "29.3 / 100" in assessment.inner_text()
+    assert "All listed seniors are assumed to leave" in assessment.inner_text()
+    page.get_by_role("button", name="Close assessment", exact=True).click()
     assert "workbook" not in page.locator("body").inner_text().lower()
-    page.locator("#programs").get_by_text(
-        "Recruiting opportunity score", exact=True
-    ).wait_for(timeout=1500)
-    page.locator("#programs").get_by_text(
-        "All listed seniors are assumed to leave", exact=False
-    ).wait_for(timeout=1500)
     assert page.get_by_role(
         "button", name="Saved to shortlist ✓", exact=True
     ).is_visible()
@@ -259,7 +260,8 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     assert "Average singles UTR" in page.locator("#shortlist").inner_text()
     assert "Average doubles UTR" in page.locator("#shortlist").inner_text()
     assert "Seniors graduating (assumed)" in page.locator("#shortlist").inner_text()
-    assert "29.3 / 100" in page.locator("#shortlist").inner_text()
+    assert "Your playing score" not in page.locator("#shortlist").inner_text()
+    assert "Recommendation score" in page.locator("#shortlist").inner_text()
     page.locator("#shortlist textarea").fill("Ask about Computer Science")
     page.get_by_role("button", name="Save notes", exact=True).click()
     page.wait_for_function("!document.querySelector('#send').disabled")
@@ -300,18 +302,26 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     balance.press("ArrowRight", no_wait_after=True)
     assert (
         page.locator("#ranking-balance-value").inner_text()
-        == "10% fit / 90% team strength"
+        == "10% academics / 90% tennis strength"
     )
+    fit_weight: Locator = page.locator("#fit-weight")
+    assert fit_weight.input_value() == "0.5"
+    fit_weight.fill("0.7")
+    fit_weight.dispatch_event("input")
+    assert "70% athletic fit" in page.locator("#fit-weight-value").inner_text()
     page.get_by_role("button", name="Save profile", exact=True).click()
     page.wait_for_function("!document.querySelector('#send').disabled")
     assert (
-        "10% fit / 90% team strength" in page.locator("#profile-summary").inner_text()
+        "10% academics / 90% tennis strength"
+        in page.locator("#profile-summary").inner_text()
     )
     page.reload()
     page.wait_for_function("!document.querySelector('#send').disabled")
     assert balance.input_value() == "0.1"
+    assert fit_weight.input_value() == "0.7"
     assert (
-        "10% fit / 90% team strength" in page.locator("#profile-summary").inner_text()
+        "10% academics / 90% tennis strength"
+        in page.locator("#profile-summary").inner_text()
     )
     page.evaluate("window.scrollTo(0, 0)")
     page.screenshot(path="/private/tmp/roger-updated-desktop.png", full_page=True)

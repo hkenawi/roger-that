@@ -10,15 +10,17 @@ from pydantic import BaseModel
 from src.observability import trace_span
 from src.memory.models import PlayerProfile
 from src.observability.constants import TRACE
+from src.recruiting_data.fit import AthleticFit
 from src.recruiting_data.opportunity import OpportunityScore
-from src.recruiting_data.fit import (
-    AthleticFit,
-    calculate_athletic_fit,
-)
+from src.recruiting_data.recommendations import RecommendationScore
 from src.recruiting_data.models import (
     CoachRecord,
     PlayerRecord,
     RecruitingDataset,
+)
+from src.recruiting_data.lookups import (
+    ProgramComparison,
+    compare_recruit_with_program,
 )
 
 
@@ -32,12 +34,14 @@ class ShortlistProgramDetails(BaseModel):
     doubles_rating_count: int
     opportunity: OpportunityScore
     athletic_fit: AthleticFit
+    recommendation: RecommendationScore
 
 
 def calculate_shortlist_details(
     dataset: RecruitingDataset,
     profile: PlayerProfile,
     program_id: str,
+    comparison: ProgramComparison | None = None,
 ) -> ShortlistProgramDetails:
     """Summarize a team's current roster without treating missing ratings as zero."""
     with trace_span(TRACE.spans.SHORTLIST_DETAILS):
@@ -56,7 +60,14 @@ def calculate_shortlist_details(
         doubles: list[float] = [
             player.doubles for player in players if player.doubles is not None
         ]
-        athletic_fit: AthleticFit = calculate_athletic_fit(profile, players)
+        current: ProgramComparison = (
+            comparison
+            if comparison is not None
+            and comparison.profile == profile
+            and not comparison.temporary
+            else compare_recruit_with_program(dataset, profile, program_id)
+        )
+        athletic_fit: AthleticFit = current.athletic_fit
         return ShortlistProgramDetails(
             coach_names=list(
                 dict.fromkeys(coach.name for coach in head_coaches or coaches)
@@ -67,4 +78,5 @@ def calculate_shortlist_details(
             doubles_rating_count=len(doubles),
             opportunity=athletic_fit.opportunity,
             athletic_fit=athletic_fit,
+            recommendation=current.recommendation,
         )

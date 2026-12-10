@@ -125,7 +125,7 @@ def test_missing_relevant_ratings_cannot_pass_a_required_fit(
     profile.singles_start_year = "freshman"
     profile.singles_rating = None
     result: AthleticFit = calculate_athletic_fit(profile, fit_roster)
-    assert result.ranking_score is None
+    assert result.athletic_score is None
     assert not result.eligible
 
 
@@ -158,4 +158,9 @@ def test_recommendation_score_balances_fit_with_priority_team_strength(
     assert result.athletic_score == athletic
     assert result.team_average_utr == average
     assert result.team_strength_score == strength
-    assert result.ranking_score == recommendation
+    from src.recruiting_data.recommendations import calculate_recommendation_score
+
+    profile: PlayerProfile = PlayerProfile(academic_weight=0, athletic_fit_weight=0.5)
+    assert (
+        calculate_recommendation_score(profile, result, {}, []).score == recommendation
+    )

@@ -1,8 +1,7 @@
-"""Rank athletic fit and enforce independent discipline requirements in Python.
+"""Calculate playing fit and enforce independent discipline requirements in Python.
 
 The existing opportunity calculation supplies current returning-roster UTR
-benchmarks and rating points. Priority selects the relevant disciplines. Ranking
-blends playing fit with team UTR strength using the recruit's saved balance; required
+benchmarks and rating points. Priority selects the relevant playing-fit score; required
 singles/doubles fit is checked separately before any senior bonus is considered.
 Only an explicit sophomore/junior start permits the agreed development allowance."""
 
@@ -52,15 +51,14 @@ class AthleticRequirement(BaseModel):
 
 
 class AthleticFit(BaseModel):
-    """Keep weighted ranking separate from minimum-fit eligibility and caveats."""
+    """Expose discipline fit, priority-sensitive fit, and independent eligibility."""
 
     priority: AthleticPriority
-    ranking_score: float | None
     athletic_score: float | None
+    singles_score: float | None
+    doubles_score: float | None
     team_average_utr: float | None
     team_strength_score: float | None
-    athletic_weight: float
-    team_strength_weight: float
     eligible: bool
     requirements: list[AthleticRequirement]
     development_warnings: list[str]
@@ -74,7 +72,7 @@ def calculate_athletic_fit(
     players: list[PlayerRecord],
     parameters: AthleticFitParameters = FIT,
 ) -> AthleticFit:
-    """Blend athletic fit and roster strength after checking required disciplines."""
+    """Calculate priority and discipline fit without deciding overall school ranking."""
     with trace_span(TRACE.spans.ATHLETIC_FIT) as span:
         priority: AthleticPriority = (
             profile.athletic_priority or PROFILE.priorities.BOTH
@@ -176,14 +174,21 @@ def calculate_athletic_fit(
             if team_average is not None
             else None
         )
-        athletic_weight: float = profile.athletic_fit_weight
-        strength_weight: float = 1.0 - athletic_weight
-        ranking_score: float | None = (
-            round(athletic_weight * athletic_score + strength_weight * team_strength, 2)
-            if athletic_score is not None and team_strength is not None
-            else None
-        )
-        eligible = ranking_score is not None and not exclusions and not unavailable
+        discipline_scores: dict[str, float | None] = {
+            component.discipline.value: (
+                round(
+                    min(
+                        opportunity.parameters.upper_bound,
+                        component.rating_score + opportunity.senior_bonus,
+                    ),
+                    2,
+                )
+                if component.rating_score is not None
+                else None
+            )
+            for component in opportunity.components
+        }
+        eligible = athletic_score is not None and not exclusions and not unavailable
         span.set_attribute(TRACE.attributes.ATHLETIC_PRIORITY, priority.value)
         span.set_attribute(TRACE.attributes.FIT_ELIGIBLE, eligible)
         record_event(
@@ -192,12 +197,11 @@ def calculate_athletic_fit(
         )
         return AthleticFit(
             priority=priority,
-            ranking_score=ranking_score,
             athletic_score=athletic_score,
+            singles_score=discipline_scores.get(PROFILE.priorities.SINGLES),
+            doubles_score=discipline_scores.get(PROFILE.priorities.DOUBLES),
             team_average_utr=team_average,
             team_strength_score=team_strength,
-            athletic_weight=athletic_weight,
-            team_strength_weight=strength_weight,
             eligible=eligible,
             requirements=requirements,
             development_warnings=warnings if eligible else [],

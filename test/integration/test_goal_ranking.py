@@ -55,6 +55,7 @@ def ranked_dataset(dataset: RecruitingDataset) -> RecruitingDataset:
 def create_search_profile(priority: str) -> PlayerProfile:
     """Provide complete nonrestrictive preferences with known current UTRs."""
     return PlayerProfile(
+        academic_weight=0,
         team="Men",
         arrival_season="2027",
         degree_level="Undergraduate",
@@ -130,3 +131,55 @@ def test_balanced_stronger_team_can_outrank_the_easiest_team(
     profile.athletic_fit_weight = weight
     result: ProgramSearch = find_matching_programs(sample, profile)
     assert [program.college for program in result.programs] == expected
+
+
+@pytest.mark.parametrize(
+    "academic_weight, fit_weight, expected",
+    [
+        (1.0, 0.0, ["Alpha", "Zulu"]),
+        (0.0, 0.0, ["Zulu", "Alpha"]),
+        (0.0, 1.0, ["Alpha", "Zulu"]),
+    ],
+)
+def test_overall_rank_uses_both_profile_sliders(
+    ranked_dataset: RecruitingDataset,
+    academic_weight: float,
+    fit_weight: float,
+    expected: list[str],
+) -> None:
+    """Academic quality, tennis quality and playing fit can independently lead."""
+    from src.recruiting_data.models import (
+        SourceReference,
+        AcademicRankingRecord,
+    )
+
+    records: list[AcademicRankingRecord] = [
+        AcademicRankingRecord(
+            institution_id=program.institution_ids[0],
+            college=program.college,
+            campus=None,
+            category="Institution overall",
+            level="Undergraduate",
+            rank=rank,
+            publisher="Example",
+            scope="United States",
+            edition="2026",
+            source_url=None,
+            source=SourceReference(sheet="Academic", row=index + 2),
+        )
+        for index, (program, rank) in enumerate(
+            zip(ranked_dataset.programs.values(), (1, 100), strict=True)
+        )
+    ]
+    sample: RecruitingDataset = replace(
+        ranked_dataset,
+        academic_rankings=records,
+        players_by_program={},
+        majors_by_institution={},
+    )
+    profile: PlayerProfile = create_search_profile("both")
+    profile.academic_weight = academic_weight
+    profile.athletic_fit_weight = fit_weight
+    result: ProgramSearch = find_matching_programs(sample, profile)
+    assert [program.college for program in result.programs] == expected
+    assert all(program.recommendation.score is not None for program in result.programs)
