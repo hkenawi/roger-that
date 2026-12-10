@@ -65,7 +65,7 @@ label {display:flex;flex-direction:column;gap:6px;font-size:11px;margin-bottom:1
 input,select,textarea {width:100%;border:1px solid var(--line);border-radius:0;background:white;color:var(--ink);padding:10px;min-width:0;font-size:12px}
 input:focus,select:focus,textarea:focus {outline:2px solid #89a770;outline-offset:1px}
 textarea {resize:vertical;line-height:1.6}
-.form-row {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-row {display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
 .profile-panel .secondary {width:100%}
 #messages {flex:1;overflow:auto;min-height:150px;padding-right:6px}
 .message {padding:15px 17px;margin-bottom:16px;border-radius:0;max-width:96%;font-size:14px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}

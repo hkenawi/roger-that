@@ -209,6 +209,11 @@ def test_player_journey(page: Page, journey_url: str) -> None:
     ):
         assert form.locator(f'[name="{field}"]').count() == 0
     assert form.locator('[name="recruiting_path"]').count() == 0
+    assert form.evaluate("""node => {
+        const residency = node.elements.namedItem('residency_state');
+        const states = node.elements.namedItem('states');
+        return residency.getBoundingClientRect().top === states.getBoundingClientRect().top;
+    }""")
     for key, value in {
         "name": "Jordan",
         "singles_rating": "11",
