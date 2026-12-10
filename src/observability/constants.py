@@ -99,6 +99,11 @@ class TraceAttribute(StrEnum):
     TOOL_NAME = "gen_ai.tool.name"
     TOOL_CALL_ID = "roger.tool_call_id"
     TOOL_COUNT = "roger.tool_count"
+    TOOL_ARGUMENTS = "roger.tool_arguments"
+    PROFILE_FINGERPRINT = "roger.profile_fingerprint"
+    TOOL_SEQUENCE = "roger.tool_sequence"
+    CRITIC_FEEDBACK = "roger.critic_feedback"
+    VALIDATION_FEEDBACK = "roger.validation_feedback"
     TOOL_SUCCEEDED = "roger.tool_succeeded"
     FIELDS = "roger.changed_fields"
     MISSING_FIELDS = "roger.missing_fields"
@@ -132,6 +137,73 @@ class TraceConfiguration:
     spans: type[TraceSpan] = TraceSpan
     events: type[TraceEvent] = TraceEvent
     attributes: type[TraceAttribute] = TraceAttribute
+    tracer_name: str = "roger.application"
+    retained_spans: frozenset[TraceSpan] = frozenset(
+        {
+            TraceSpan.HTTP,
+            TraceSpan.TURN,
+            TraceSpan.GENERATE,
+            TraceSpan.REVIEW,
+            TraceSpan.PROFILE_UPDATE,
+            TraceSpan.SHORTLIST_SAVE,
+            TraceSpan.SHORTLIST_REMOVE,
+        }
+    )
+    retained_events: frozenset[TraceEvent] = frozenset(
+        {
+            TraceEvent.REQUEST_RECEIVED,
+            TraceEvent.REQUEST_REJECTED,
+            TraceEvent.REQUEST_FAILED,
+            TraceEvent.RESPONSE_SENT,
+            TraceEvent.RESPONSE_PUBLISHED,
+            TraceEvent.PROFILE_UPDATED,
+            TraceEvent.ANALYSIS_STALE,
+            TraceEvent.SHORTLIST_SAVED,
+            TraceEvent.SHORTLIST_REMOVED,
+            TraceEvent.TOOL_SELECTED,
+            TraceEvent.TOOL_FAILED,
+            TraceEvent.CANDIDATE_REJECTED,
+            TraceEvent.CRITIC_PASSED,
+            TraceEvent.CRITIC_INSUFFICIENT,
+            TraceEvent.CRITIC_SKIPPED,
+            TraceEvent.CRITIC_FAILED,
+            TraceEvent.CRITIC_FALLBACK,
+            TraceEvent.REVISION_REQUESTED,
+            TraceEvent.REVISION_LIMIT,
+            TraceEvent.TIMED_OUT,
+            TraceEvent.CANCELLED,
+            TraceEvent.FAILED,
+        }
+    )
+    retained_attributes: frozenset[TraceAttribute] = frozenset(
+        {
+            TraceAttribute.SERVICE,
+            TraceAttribute.SESSION,
+            TraceAttribute.ERROR_TYPE,
+            TraceAttribute.HTTP_METHOD,
+            TraceAttribute.HTTP_ROUTE,
+            TraceAttribute.HTTP_STATUS,
+            TraceAttribute.STATUS,
+            TraceAttribute.STAGE,
+            TraceAttribute.REVIEWS,
+            TraceAttribute.REVISIONS,
+            TraceAttribute.ITERATION,
+            TraceAttribute.ACTOR,
+            TraceAttribute.MODEL,
+            TraceAttribute.TOOL_NAME,
+            TraceAttribute.TOOL_CALL_ID,
+            TraceAttribute.TOOL_COUNT,
+            TraceAttribute.TOOL_SUCCEEDED,
+            TraceAttribute.FIELDS,
+            TraceAttribute.ANALYSIS_STALE,
+            TraceAttribute.SUFFICIENT,
+            TraceAttribute.TOOL_ARGUMENTS,
+            TraceAttribute.PROFILE_FINGERPRINT,
+            TraceAttribute.TOOL_SEQUENCE,
+            TraceAttribute.CRITIC_FEEDBACK,
+            TraceAttribute.VALIDATION_FEEDBACK,
+        }
+    )
     batch_delay_ms: int = 500
     flush_timeout_ms: int = 2000
     trace_header: str = "x-trace-id"

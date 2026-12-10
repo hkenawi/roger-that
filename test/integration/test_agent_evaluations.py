@@ -402,3 +402,31 @@ async def test_real_agent_extracts_required_singles_and_sophomore_start(
     assert any(item.college == "Baylor University" for item in matches.programs)
     assert "0.48" in outcome.message
     assert "not guaranteed" in outcome.message.lower()
+
+
+@pytest.mark.model_eval
+async def test_real_agent_saves_chat_profile_edit_before_acknowledging(
+    dataset: RecruitingDataset,
+) -> None:
+    """A simple chat edit must change confirmed state through the real tool."""
+    settings: ApplicationSettings = load_settings()
+    configure_tracing(settings)
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    store.update_profile(session.id, {"singles_rating": 10.5})
+    runner: RecruitingTurnRunner = RecruitingTurnRunner(
+        create_generator_agent(settings),
+        create_critic_agent(settings),
+    )
+    result: TurnOutcome = await runner.run_turn(
+        dataset,
+        store,
+        session.id,
+        "Update my singles UTR to 11.2",
+    )
+    assert result.review_status in ("passed", "not_required")
+    assert session.profile.singles_rating == 11.2
+    assert any(
+        call.name == "update_player_profile" and call.succeeded
+        for call in result.tool_calls
+    )

@@ -126,7 +126,9 @@ function renderProfile() {
     row.append(element("dt", "", label), element("dd", "", value || "Not set"));
     summary.append(row);
   });
-  $("#profile-prompt").textContent = profile.team ? "Edit your preferences at any time." : "Set your profile to get started.";
+  const hasProfile = [profile.name, profile.team, profile.arrival_season, profile.major, profile.athletic_priority].some(Boolean)
+    || profile.singles_rating !== null || profile.doubles_rating !== null || profile.annual_budget !== null || profile.states.length > 0;
+  $("#profile-prompt").textContent = hasProfile ? "Edit your preferences at any time." : "Set your profile to get started.";
 }
 function appendAthleticWarnings(container, fit) {
   [...fit.development_warnings, ...fit.exclusion_reasons, ...fit.unavailable_reasons].forEach(message => container.append(element("p", "fit-warning", message)));

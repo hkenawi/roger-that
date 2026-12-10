@@ -92,10 +92,17 @@ def run_trace_probe() -> None:
             ),
             call(
                 "save_shortlist_entry",
-                {"program_id": program.id, "notes": "PRIVATE_NOTE_TEXT"},
+                {"program_id": program.id, "notes": "Ask about Computer Science"},
                 6,
             ),
             candidate.model_dump_json(),
+            call("find_matching_programs", {"school_query": "Baylor", "offset": 0}, 7),
+            call(
+                "update_player_profile",
+                {"changes": [{"field": "annual_budget", "value": 55000}]},
+                8,
+            ),
+            call("find_matching_programs", {"school_query": "Baylor", "offset": 0}, 9),
             candidate.model_dump_json(),
         ]
     )
@@ -106,7 +113,7 @@ def run_trace_probe() -> None:
             ScriptedModel(
                 [
                     CriticVerdict(
-                        sufficient=False, feedback="PRIVATE_REVIEW_TEXT"
+                        sufficient=False, feedback="Explain the comparison evidence"
                     ).model_dump_json(),
                     CriticVerdict(
                         sufficient=True, feedback="Sufficient"
@@ -223,21 +230,21 @@ def run_trace_probe() -> None:
                     ScriptedModel(
                         [
                             CriticVerdict(
-                                sufficient=True, feedback="PRIVATE_FALLBACK"
+                                sufficient=True, feedback="Fallback review passed"
                             ).model_dump_json(),
                         ]
                     ),
                 ),
             )
             fallback: TurnOutcome = await fallback_runner.run_turn(
-                data, store, state["id"], "PRIVATE_FALLBACK_QUERY"
+                data, store, state["id"], "Fallback review passed_QUERY"
             )
             assert fallback.review_status == "passed"
 
         asyncio.run(check_failure_paths())
 
 
-def test_stdout_traces_cover_lifecycle_and_hide_private_payloads() -> None:
+def test_stdout_traces_keep_workflow_and_mutations_with_debug_details() -> None:
     """Export connected spans to stdout even without external tracing credentials."""
     environment: dict[str, str] = dict(os.environ)
     environment.update(
@@ -266,19 +273,34 @@ def test_stdout_traces_cover_lifecycle_and_hide_private_payloads() -> None:
     assert spans
     names: set[str] = {str(span["name"]) for span in spans}
     assert {
-        "application.startup",
-        "application.shutdown",
-        "data.load",
-        "session.create",
-        "session.restore",
         "profile.update",
         "shortlist.save",
         "shortlist.remove",
         "roger.turn",
         "roger.generate",
-        "roger.validate",
         "roger.review",
     } <= names
+    assert not names.intersection(
+        {
+            "application.startup",
+            "application.shutdown",
+            "data.load",
+            "data.collection.load",
+            "session.create",
+            "session.restore",
+            "session.operation",
+            "programs.find",
+            "program.evidence",
+            "program.compare",
+            "athletic.fit",
+            "opportunity.calculate",
+            "roger.validate",
+            "shortlist.details",
+            "fastapi.dependencies",
+            "fastapi.endpoint",
+            "fastapi.serialization",
+        }
+    )
     assert "PRIVATE_" not in result.stdout
     chat_spans: list[dict[str, JsonValue]] = [
         span
@@ -292,14 +314,12 @@ def test_stdout_traces_cover_lifecycle_and_hide_private_payloads() -> None:
             span["attributes"].get("openinference.span.kind") == "TOOL"
             for span in chat_spans
         )
-        == 6
+        == 9
     )
     event_names: set[str] = {
         event["name"] for span in spans for event in span["events"]
     }
     assert {
-        "model.requested",
-        "model.completed",
         "turn.timed_out",
         "operation.cancelled",
         "tool.failed",
@@ -309,16 +329,57 @@ def test_stdout_traces_cover_lifecycle_and_hide_private_payloads() -> None:
         "request.received",
         "response.sent",
         "tool.selected",
-        "tool.completed",
         "profile.updated",
         "critic.insufficient",
         "critic.passed",
         "revision.requested",
         "response.published",
         "request.rejected",
-        "session.missing",
-        "session.busy",
     } <= event_names
+    assert not event_names.intersection(
+        {
+            "model.requested",
+            "model.completed",
+            "tool.started",
+            "tool.completed",
+            "session.created",
+            "session.restored",
+            "session.operation.acquired",
+            "session.operation.released",
+            "profile.context.loaded",
+            "candidate.generated",
+            "candidate.validated",
+            "application.ready",
+        }
+    )
+    reviews: list[dict[str, JsonValue]] = [
+        event
+        for span in chat_spans
+        for event in span["events"]
+        if event["name"] == "critic.insufficient"
+    ]
+    assert (
+        reviews[0]["attributes"]["roger.critic_feedback"]
+        == "Explain the comparison evidence"
+    )
+    searches: list[dict[str, JsonValue]] = [
+        span for span in chat_spans if span["name"] == "find_matching_programs"
+    ]
+    assert len(searches) == 3
+    assert all(
+        json.loads(span["attributes"]["roger.tool_arguments"])
+        == {"school_query": "Baylor", "offset": 0}
+        for span in searches
+    )
+    assert all(span["attributes"]["roger.tool_call_id"] for span in searches)
+    assert (
+        searches[0]["attributes"]["roger.profile_fingerprint"]
+        == searches[1]["attributes"]["roger.profile_fingerprint"]
+    )
+    assert (
+        searches[1]["attributes"]["roger.profile_fingerprint"]
+        != searches[2]["attributes"]["roger.profile_fingerprint"]
+    )
     by_id: dict[str, dict[str, JsonValue]] = {
         span["context"]["span_id"]: span for span in chat_spans
     }

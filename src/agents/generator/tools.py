@@ -6,6 +6,7 @@ become actionable tool errors without leaking credentials or private reasoning."
 
 import json
 import time
+import hashlib
 
 import src.recruiting_data.lookups as recruiting
 
@@ -98,6 +99,14 @@ def _record_operation(
     operation: Callable[[], JsonValue],
 ) -> str:
     """Record the same completed operation supplied to the model and browser."""
+    span: telemetry.Span = telemetry.get_current_span()
+    span.set_attribute(TRACE.attributes.TOOL_SEQUENCE, len(context.tool_calls) + 1)
+    span.set_attribute(
+        TRACE.attributes.PROFILE_FINGERPRINT,
+        hashlib.sha256(context.session.profile.model_dump_json().encode()).hexdigest()[
+            :16
+        ],
+    )
     started: float = time.monotonic()
     succeeded: bool = True
     result: JsonValue

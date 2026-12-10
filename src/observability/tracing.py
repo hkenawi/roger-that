@@ -1,7 +1,9 @@
-"""Export connected OpenTelemetry spans as metadata-only JSON lines to stdout.
+"""Export focused OpenTelemetry workflow spans as JSON lines to stdout.
 
 One provider owns a background batch exporter for the process. SDK instrumentation
-uses the same provider. No network exporter or Langfuse client is initialized;
+uses the same explicitly supplied provider. Global auto-instrumentation remains
+disabled. Tool arguments and concise critic feedback are intentional debug data.
+No network exporter or Langfuse client is initialized;
 export failures never gate a request, and lifecycle flushing is bounded."""
 
 import sys
@@ -28,16 +30,18 @@ from opentelemetry.sdk.trace import (
     ReadableSpan,
     TracerProvider,
 )
+from openinference.instrumentation.openai_agents import OpenAIAgentsInstrumentor
+from opentelemetry.sdk.trace.export import (
+    BatchSpanProcessor,
+    ConsoleSpanExporter,
+)
 from opentelemetry.trace import (
     Span,
     Status,
     SpanKind,
     StatusCode,
-)
-from openinference.instrumentation.openai_agents import OpenAIAgentsInstrumentor
-from opentelemetry.sdk.trace.export import (
-    BatchSpanProcessor,
-    ConsoleSpanExporter,
+    NonRecordingSpan,
+    INVALID_SPAN_CONTEXT,
 )
 
 from src.config.constants import RUNTIME
@@ -49,18 +53,19 @@ from src.observability.constants import (
 )
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
-TRACER: telemetry.Tracer = telemetry.get_tracer("roger.application")
+TRACER: telemetry.Tracer = telemetry.NoOpTracerProvider().get_tracer(TRACE.tracer_name)
 _provider: TracerProvider | None = None
 
 
 def _filter_attributes(value: JsonValue) -> dict[str, JsonValue]:
-    """Allow application metadata and usage, excluding payloads and credentials."""
+    """Allow focused metadata, tool arguments, critic feedback, and token usage."""
     if not isinstance(value, dict):
         return {}
     return {
         key: item
         for key, item in value.items()
-        if key.startswith(("roger.", "http.", "llm.token_count.", "telemetry.sdk."))
+        if key in TRACE.retained_attributes
+        or key.startswith(("llm.token_count.", "telemetry.sdk."))
         or key
         in (
             TRACE.attributes.SERVICE,
@@ -75,7 +80,7 @@ def _filter_attributes(value: JsonValue) -> dict[str, JsonValue]:
 
 
 def format_trace_span(span: ReadableSpan) -> str:
-    """Print one JSON object per span without raw inputs, outputs, or error text."""
+    """Print one span, excluding full messages, tool results, and exception text."""
     payload: dict[str, JsonValue] = cast(
         dict[str, JsonValue], json.loads(span.to_json(indent=None))
     )
@@ -113,12 +118,13 @@ class LocalTracing:
 
 def configure_tracing(settings: ApplicationSettings) -> LocalTracing | None:
     """Install stdout export and SDK spans independently of external credentials."""
-    global _provider
+    global _provider, TRACER
     instrumentor: OpenAIAgentsInstrumentor = OpenAIAgentsInstrumentor()
     if instrumentor.is_instrumented_by_opentelemetry:
         instrumentor.uninstrument()
     set_trace_processors([])
     if not settings.tracing_enabled:
+        TRACER = telemetry.NoOpTracerProvider().get_tracer(TRACE.tracer_name)
         return None
     try:
         if _provider is None:
@@ -137,7 +143,7 @@ def configure_tracing(settings: ApplicationSettings) -> LocalTracing | None:
                     schedule_delay_millis=TRACE.batch_delay_ms,
                 )
             )
-            telemetry.set_tracer_provider(_provider)
+        TRACER = _provider.get_tracer(TRACE.tracer_name)
         instrumentor.instrument(
             tracer_provider=_provider,
             config=TraceConfig(
@@ -164,7 +170,8 @@ def record_event(
     name: TraceEvent, attributes: Mapping[str, AttributeValue] | None = None
 ) -> None:
     """Attach an observable application event to its active span."""
-    telemetry.get_current_span().add_event(name, attributes=attributes)
+    if name in TRACE.retained_events:
+        telemetry.get_current_span().add_event(name, attributes=attributes)
 
 
 @contextmanager
@@ -175,6 +182,9 @@ def trace_span(
     context: Context | None = None,
 ) -> Iterator[Span]:
     """Time an operation, recording error types and cancellation without payloads."""
+    if name not in TRACE.retained_spans:
+        yield NonRecordingSpan(INVALID_SPAN_CONTEXT)
+        return
     with TRACER.start_as_current_span(
         name,
         attributes=attributes,

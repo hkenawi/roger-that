@@ -5,6 +5,7 @@ accepted substantive answers are published. Explicit profile/shortlist
 tool mutations persist even if review fails, while operation ownership always
 releases. Full SDK history is retained separately from visible chat messages."""
 
+import re
 import json
 import time
 import asyncio
@@ -77,6 +78,26 @@ class RecruitingTurnRunner:
         candidate: AgentCandidate,
     ) -> str | None:
         """Reject invented identities and deterministic hard-criterion violations."""
+        claims_update: bool = (
+            re.search(
+                r"\bi(?:\s+have|['’]ve)?\s+(?:updated|saved|changed|set)\s+your\s+"
+                r"(?:profile|preferences|(?:singles|doubles)\s+(?:UTR|rating)|UTR|budget|"
+                r"major|location|residency|arrival\s+season|ranking\s+balance)\b",
+                candidate.message,
+                flags=re.IGNORECASE,
+            )
+            is not None
+        )
+        saved_update: bool = any(
+            call.name == TOOLS.names.UPDATE_PROFILE and call.succeeded
+            for call in context.tool_calls
+        )
+        if claims_update and not saved_update:
+            return (
+                "You claimed a profile update without a successful update_player_profile call. "
+                "Save the user's explicit changes using that tool before acknowledging them. "
+                "If the save fails, explain that it was not saved."
+            )
         identifiers: set[str] = set(candidate.program_ids)
         if identifiers - context.retrieved_program_ids:
             return (
@@ -255,7 +276,10 @@ class RecruitingTurnRunner:
                 record_event(
                     TRACE.events.CANDIDATE_VALIDATED
                     if feedback is None
-                    else TRACE.events.CANDIDATE_REJECTED
+                    else TRACE.events.CANDIDATE_REJECTED,
+                    {TRACE.attributes.VALIDATION_FEEDBACK: feedback}
+                    if feedback
+                    else None,
                 )
             if feedback is None and (
                 candidate.kind == RUNTIME.answers.INTERVIEW
@@ -318,7 +342,11 @@ class RecruitingTurnRunner:
                             record_event(
                                 TRACE.events.CRITIC_PASSED
                                 if verdict.sufficient
-                                else TRACE.events.CRITIC_INSUFFICIENT
+                                else TRACE.events.CRITIC_INSUFFICIENT,
+                                {
+                                    TRACE.attributes.SUFFICIENT: verdict.sufficient,
+                                    TRACE.attributes.CRITIC_FEEDBACK: verdict.feedback,
+                                },
                             )
                         outcome.reviews += 1
                         LOGGER.info(

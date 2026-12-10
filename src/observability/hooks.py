@@ -1,8 +1,11 @@
-"""Record observable SDK model and tool decisions without capturing reasoning.
+"""Attach model tool selections and invocation arguments to SDK spans.
 
-OpenInference supplies timed agent/model/tool spans; these stateless SDK hooks
-add explicit request, selection, completion, and usage events to those spans."""
+The SDK supplies agent/model/tool timing and token usage. Hooks retain only
+observable selections plus actual call IDs/arguments, without duplicating span
+start/end events or exporting messages and private reasoning."""
 
+from agents.tool_context import ToolContext
+from opentelemetry import trace as telemetry
 from openai.types.responses import ResponseFunctionToolCall
 from agents import (
     Tool,
@@ -10,7 +13,6 @@ from agents import (
     RunHooks,
     ModelResponse,
     RunContextWrapper,
-    TResponseInputItem,
 )
 
 from src.observability.constants import TRACE
@@ -18,23 +20,7 @@ from src.observability.tracing import record_event
 
 
 class AgentTraceHooks[TContext](RunHooks[TContext]):
-    """Observe SDK boundaries while leaving the framework-owned loop unchanged."""
-
-    async def on_llm_start(
-        self,
-        context: RunContextWrapper[TContext],
-        agent: Agent[TContext],
-        system_prompt: str | None,
-        input_items: list[TResponseInputItem],
-    ) -> None:
-        """Record the model request and input count, excluding all message content."""
-        record_event(
-            TRACE.events.MODEL_REQUESTED,
-            {
-                TRACE.attributes.ACTOR: agent.name,
-                TRACE.attributes.INPUT_COUNT: len(input_items),
-            },
-        )
+    """Enrich SDK spans while leaving execution and model decisions unchanged."""
 
     async def on_llm_end(
         self,
@@ -42,17 +28,7 @@ class AgentTraceHooks[TContext](RunHooks[TContext]):
         agent: Agent[TContext],
         response: ModelResponse,
     ) -> None:
-        """Record returned usage and each actual tool selection before execution."""
-        record_event(
-            TRACE.events.MODEL_COMPLETED,
-            {
-                TRACE.attributes.ACTOR: agent.name,
-                TRACE.attributes.OUTPUT_COUNT: len(response.output),
-                TRACE.attributes.INPUT_TOKENS: response.usage.input_tokens,
-                TRACE.attributes.OUTPUT_TOKENS: response.usage.output_tokens,
-                TRACE.attributes.TOTAL_TOKENS: response.usage.total_tokens,
-            },
-        )
+        """Record each actual model-emitted selection without message content."""
         for item in response.output:
             if isinstance(item, ResponseFunctionToolCall):
                 record_event(
@@ -69,17 +45,8 @@ class AgentTraceHooks[TContext](RunHooks[TContext]):
         agent: Agent[TContext],
         tool: Tool,
     ) -> None:
-        """Record framework execution start without copying tool arguments."""
-        record_event(TRACE.events.TOOL_STARTED, {TRACE.attributes.TOOL_NAME: tool.name})
-
-    async def on_tool_end(
-        self,
-        context: RunContextWrapper[TContext],
-        agent: Agent[TContext],
-        tool: Tool,
-        result: object,
-    ) -> None:
-        """Record completion; semantic failures are marked by the tool boundary."""
-        record_event(
-            TRACE.events.TOOL_COMPLETED, {TRACE.attributes.TOOL_NAME: tool.name}
-        )
+        """Record invocation arguments and call IDs at the SDK execution boundary."""
+        if isinstance(context, ToolContext):
+            span: telemetry.Span = telemetry.get_current_span()
+            span.set_attribute(TRACE.attributes.TOOL_CALL_ID, context.tool_call_id)
+            span.set_attribute(TRACE.attributes.TOOL_ARGUMENTS, context.tool_arguments)

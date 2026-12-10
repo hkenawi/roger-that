@@ -33,7 +33,9 @@ from src.agents.generator.agent import create_generator_agent
 
 
 @pytest.fixture
-def journey_url(dataset: RecruitingDataset) -> Iterator[str]:
+def journey_url(
+    dataset: RecruitingDataset, request: pytest.FixtureRequest
+) -> Iterator[str]:
     """Serve the real application with a finite external-provider script."""
     settings: ApplicationSettings = load_settings()
     program: ProgramRecord = next(
@@ -99,6 +101,22 @@ def journey_url(dataset: RecruitingDataset) -> Iterator[str]:
             ).model_dump_json(),
         ]
     )
+    if getattr(request, "param", None) == "profile_update":
+        acknowledgment: str = AgentCandidate(
+            kind="interview",
+            message="I have updated your singles UTR to 11.2.",
+        ).model_dump_json()
+        model = ScriptedModel(
+            [
+                acknowledgment,
+                create_call(
+                    "update_player_profile",
+                    {"changes": [{"field": "singles_rating", "value": 11.2}]},
+                    "update-utr",
+                ),
+                acknowledgment,
+            ]
+        )
     runner: RecruitingTurnRunner = RecruitingTurnRunner(
         create_generator_agent(settings, model),
         create_critic_agent(
@@ -377,3 +395,29 @@ def test_front_page_shows_three_shortlist_schools_and_hides_without_removing(
     assert page.get_by_role("button", name="Shortlist (4)", exact=True).is_visible()
     page.get_by_role("button", name="Show hidden schools", exact=True).click()
     assert cards.count() == 3
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("journey_url", ["profile_update"], indirect=True)
+def test_chat_profile_update_refreshes_sidebar_and_uses_square_controls(
+    page: Page,
+    journey_url: str,
+) -> None:
+    """Repair an unsaved model acknowledgment and display the confirmed UTR."""
+    page.goto(journey_url)
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    assert "Up to 120 seconds per analysis" not in page.locator("body").inner_text()
+    assert page.locator(".panel, button, textarea, input, select").evaluate_all(
+        "nodes => nodes.every(node => getComputedStyle(node).borderTopLeftRadius === '0px')"
+    )
+    page.locator("#query").fill("Update my singles UTR to 11.2")
+    page.locator("#send").click()
+    page.locator("#messages .assistant").get_by_text(
+        "I have updated your singles UTR to 11.2.", exact=False
+    ).wait_for()
+    assert "Singles 11.2" in page.locator("#profile-summary").inner_text()
+    assert page.locator('#profile-form [name="singles_rating"]').input_value() == "11.2"
+    assert page.locator("#messages .tool-call").count() == 1
+    page.reload()
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    assert "Singles 11.2" in page.locator("#profile-summary").inner_text()

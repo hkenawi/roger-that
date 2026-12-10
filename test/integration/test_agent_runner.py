@@ -417,3 +417,42 @@ async def test_recommendations_enforce_start_year_and_publish_development_warnin
         assert "improve by 0.48 UTR" in json.dumps(reviewer.inputs)
         assert session.messages[-1].content == result.message
         assert session.assessments[-1].answer == result.message
+
+
+async def test_profile_update_claim_requires_a_successful_save(
+    dataset: RecruitingDataset,
+) -> None:
+    """An acknowledgment without a mutation must be repaired before publication."""
+    from openai.types.responses import ResponseFunctionToolCall
+
+    settings: ApplicationSettings = load_settings()
+    acknowledgment: AgentCandidate = AgentCandidate(
+        kind="interview",
+        message="I have updated your singles UTR to 11.2. Would you like an updated analysis?",
+    )
+    generator: ScriptedModel = ScriptedModel(
+        [
+            acknowledgment.model_dump_json(),
+            ResponseFunctionToolCall(
+                type="function_call",
+                name="update_player_profile",
+                call_id="profile-update",
+                arguments='{"changes":[{"field":"singles_rating","value":11.2}]}',
+            ),
+            acknowledgment.model_dump_json(),
+        ]
+    )
+    store: SessionStore = SessionStore()
+    session: PlayerSession = store.create_session()
+    runner: RecruitingTurnRunner = RecruitingTurnRunner(
+        create_generator_agent(settings, generator),
+        create_critic_agent(settings, ScriptedModel([])),
+    )
+    result: TurnOutcome = await runner.run_turn(
+        dataset, store, session.id, "Update my singles UTR to 11.2"
+    )
+    assert session.profile.singles_rating == 11.2
+    assert result.feedback_returns == 1
+    assert result.tool_calls[0].name == "update_player_profile"
+    assert result.tool_calls[0].succeeded
+    assert len(session.messages) == 2
