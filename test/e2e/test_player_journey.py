@@ -328,6 +328,29 @@ def test_player_journey(page: Page, journey_url: str) -> None:
         "10% academics / 90% tennis strength"
         in page.locator("#profile-summary").inner_text()
     )
+    page.get_by_role("button", name="Edit profile", exact=True).click()
+    divisions: Locator = form.get_by_role(
+        "group", name="Required divisions", exact=True
+    )
+    assert divisions.get_by_role("checkbox", checked=True).count() == 0
+    divisions.get_by_role("checkbox", name="NCAA DI", exact=True).check()
+    divisions.get_by_role("checkbox", name="NCAA DII", exact=True).check()
+    page.get_by_role("button", name="Save profile", exact=True).click()
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    assert "NCAA DI, NCAA DII" in page.locator("#profile-summary").inner_text()
+    page.reload()
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    page.get_by_role("button", name="Edit profile", exact=True).click()
+    assert divisions.get_by_role("checkbox", name="NCAA DI", exact=True).is_checked()
+    assert divisions.get_by_role("checkbox", name="NCAA DII", exact=True).is_checked()
+    divisions.get_by_role("checkbox", name="NCAA DI", exact=True).uncheck()
+    divisions.get_by_role("checkbox", name="NCAA DII", exact=True).uncheck()
+    page.get_by_role("button", name="Save profile", exact=True).click()
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    page.reload()
+    page.wait_for_function("!document.querySelector('#send').disabled")
+    assert divisions.get_by_role("checkbox", checked=True).count() == 0
+    assert "Any division" in page.locator("#profile-summary").inner_text()
     page.evaluate("window.scrollTo(0, 0)")
     page.screenshot(path="/private/tmp/roger-updated-desktop.png", full_page=True)
     page.set_viewport_size({"width": 390, "height": 844})

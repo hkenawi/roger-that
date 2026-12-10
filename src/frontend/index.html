@@ -41,7 +41,18 @@
           <label>Annual tuition + required fees ceiling ($)<input name="annual_budget" type="number" min="0" step="1" placeholder="Leave blank for no ceiling"></label>
           <div class="form-row"><label>Residency state<input name="residency_state" placeholder="e.g. CA; blank = out-of-state" maxlength="2"></label><label>Preferred / required states<input name="states" placeholder="e.g. CA, TX; blank = any"></label></div>
           <label>Location preference<select name="location_strength"><option value="required">Required</option><option value="preferred">Preferred</option></select></label>
-          <label>Required divisions<input name="divisions" placeholder="e.g. NCAA DI, NCAA DII; blank = any"></label>
+          <fieldset class="division-options" aria-describedby="divisions-help">
+            <legend>Required divisions</legend>
+            <p id="divisions-help" class="muted">Select any that apply. Leave all unchecked for any division.</p>
+            <label><input name="divisions" type="checkbox" value="NCAA DI">NCAA DI</label>
+            <label><input name="divisions" type="checkbox" value="NCAA DII">NCAA DII</label>
+            <label><input name="divisions" type="checkbox" value="NCAA DII (provisional)">NCAA DII (provisional)</label>
+            <label><input name="divisions" type="checkbox" value="NCAA DIII">NCAA DIII</label>
+            <label><input name="divisions" type="checkbox" value="NCAA DIII (reclassifying)">NCAA DIII (reclassifying)</label>
+            <label><input name="divisions" type="checkbox" value="NAIA">NAIA</label>
+            <label><input name="divisions" type="checkbox" value="NJCAA">NJCAA</label>
+            <label><input name="divisions" type="checkbox" value="NJCAA DI">NJCAA DI</label>
+          </fieldset>
           <button class="secondary" type="submit">Save profile</button>
         </form>
         <div id="reanalysis" hidden><p>Your profile changed. Update the analysis?</p><button id="reanalyze" class="secondary">Update analysis ↗</button></div>

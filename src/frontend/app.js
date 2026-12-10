@@ -8,7 +8,7 @@ const $ = (selector) => document.querySelector(selector);
 const state = { session: null, busy: false, pendingMessage: null, hiddenProgramIds: new Set() };
 const money = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
 const numericFields = new Set(["annual_budget", "singles_rating", "doubles_rating", "athletic_fit_weight", "academic_weight"]);
-const arrayFields = new Set(["states", "divisions"]);
+const arrayFields = new Set(["states"]);
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -105,6 +105,12 @@ function updateRankingBalanceLabel() {
 function renderProfile() {
   const form = $("#profile-form");
   Object.entries(state.session.profile).forEach(([key, value]) => {
+    if (key === "divisions") {
+      form.querySelectorAll('input[name="divisions"]').forEach(field => {
+        field.checked = value.includes(field.value);
+      });
+      return;
+    }
     const field = form.elements.namedItem(key);
     if (!field) return;
     if (Array.isArray(value)) field.value = value.join(", ");
@@ -124,6 +130,7 @@ function renderProfile() {
     ["Athletic priority", profile.athletic_priority || "Not set"],
     ["Must-play requirements", [profile.singles_required ? `Singles, ${profile.singles_start_year || "start year not set"}` : null, profile.doubles_required ? `Doubles, ${profile.doubles_start_year || "start year not set"}` : null].filter(Boolean).join(" · ") || "None specified"],
     ["Subject / major", profile.major],
+    ["Required divisions", profile.divisions.join(", ") || "Any division"],
     ["Location", profile.states.length ? `${profile.states.join(", ")} (${profile.location_strength})` : "Any location"],
     ["Annual fees budget", profile.annual_budget === null ? "No ceiling set" : money.format(profile.annual_budget)],
   ];
@@ -340,7 +347,7 @@ $("#profile-form").addEventListener("submit", event => {
   event.preventDefault();
   const changes = {};
   Array.from(event.target.elements).forEach(field => {
-    if (!field.name) return;
+    if (!field.name || field.name === "divisions") return;
     let value;
     if (numericFields.has(field.name)) value = field.value.trim() === "" ? null : Number(field.value);
     else if (arrayFields.has(field.name)) value = field.value.split(/,/).map(item => item.trim()).filter(Boolean);
@@ -348,6 +355,8 @@ $("#profile-form").addEventListener("submit", event => {
     if (["states", "residency_state"].includes(field.name) && value) value = Array.isArray(value) ? value.map(item => item.toUpperCase()) : value.toUpperCase();
     if (["annual_budget", "states"].includes(field.name) || JSON.stringify(value) !== JSON.stringify(state.session.profile[field.name])) changes[field.name] = value;
   });
+  const divisions = Array.from(event.target.querySelectorAll('input[name="divisions"]:checked'), field => field.value);
+  if (JSON.stringify(divisions) !== JSON.stringify(state.session.profile.divisions)) changes.divisions = divisions;
   mutate("/profile", "PATCH", {changes}, "Profile saved.").then(saved => {
     if (saved) {
       setProfileEditing(false);

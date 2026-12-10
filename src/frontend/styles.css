@@ -151,3 +151,9 @@ textarea {resize:vertical;line-height:1.6}
 #fit-assessment {width:min(720px,calc(100% - 32px));max-height:85dvh;overflow:auto;border:1px solid var(--line);padding:26px;background:white;color:var(--ink)}
 #fit-assessment::backdrop {background:#10271f66}
 #fit-assessment>.panel-heading {border-bottom:2px solid var(--green);padding-bottom:18px}
+
+.division-options {border:0;padding:0;margin:0 0 14px;min-width:0}
+.division-options legend {font-size:11px;font-weight:550;padding:0}
+.division-options .muted {font-size:11px;margin:6px 0 10px}
+.division-options label {flex-direction:row;align-items:center;gap:8px;margin:0 0 8px}
+.division-options input {width:auto;margin:0;flex-shrink:0;accent-color:var(--green)}
