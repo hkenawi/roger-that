@@ -70,6 +70,13 @@ class UnknownAnswer(StrEnum):
     UNDECIDED = "undecided"
 
 
+class ScriptedDialogue(StrEnum):
+    """Own exact prompts and replies handled without a model call."""
+
+    HASSAN_QUESTION = "can i, kyle coletta, beat hassan"
+    HASSAN_REPLY = "Not in your wildest dreams"
+
+
 @dataclass(frozen=True)
 class RuntimeConstants:
     """Group scoped enums and immutable application limits."""
@@ -82,6 +89,7 @@ class RuntimeConstants:
     roles: type[MessageRole] = MessageRole
     fields: type[SharedField] = SharedField
     unknowns: type[UnknownAnswer] = UnknownAnswer
+    dialogue: type[ScriptedDialogue] = ScriptedDialogue
     application_name: str = "Roger"
     instruction_filename: str = "instructions.md"
     deadline_error: str = (

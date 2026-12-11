@@ -71,8 +71,12 @@ This is a derived index, not a published percentile. Preserve ranking sources,
 bands, scope, campus identity and editions. Missing evidence is unavailable.
 Team strength uses full-roster mean UTR / 16 * 100 in the prioritized discipline;
 both priority equally averages singles/doubles team means.
-For initial recommendations show only the overall recommendation score, with
-academic and tennis reasons. Do not show athletic-fit, playing, or opportunity
+For initial recommendations present up to five schools in ranked order with one
+short reason each. Keep the answer compact; leave detailed school facts, costs,
+and score breakdowns for the shortlist or explicit follow-up questions. Explain
+that all other eligible matching schools have been saved to the shortlist to
+view whenever the player wants. The application saves those matches automatically
+after approval. Do not show athletic-fit, playing, or opportunity
 scores until the user explicitly asks to assess fit. On further fit assessment,
 explain singles, doubles and combined fit when unspecified; honor a specifically
 requested discipline. Use athletic_fit.singles_score, doubles_score and

@@ -10,17 +10,48 @@
 </head>
 <body>
   <header class="masthead">
-    <a class="wordmark" href="/" aria-label="Roger home"><span class="ball" aria-hidden="true"></span>roger<span class="dot">.</span></a>
-    <span class="app-label">College tennis recruiting</span>
     <nav aria-label="Session controls">
+      <button data-ui-control id="open-profile" class="secondary" aria-haspopup="dialog">Set profile</button>
       <button data-ui-control id="open-shortlist" class="secondary" aria-haspopup="dialog">Shortlist (0)</button>
       <button id="new-session" class="quiet">New session</button>
     </nav>
   </header>
   <main>
     <div id="notice" role="status" aria-live="polite" hidden></div>
-    <div class="workspace">
-      <aside class="panel profile-panel">
+    <div id="recruiting-workspace" class="workspace">
+      <section id="roger-stage" class="roger-stage" aria-label="Roger, your recruiting assistant">
+        <div class="coach-heading"><h2>ROGER</h2></div>
+        <div class="bobble-figure">
+          <img class="bobble-body" src="/assets/federer-bobblehead.png" alt="Roger Federer tennis bobblehead" width="1024" height="1536">
+          <img class="bobble-head" src="/assets/federer-bobblehead.png" alt="" aria-hidden="true" width="1024" height="1536">
+        </div>
+      </section>
+      <div class="main-column">
+        <section class="conversation panel" aria-label="Chat with Roger">
+          <div class="conversation-tools"><a id="view-schools" class="results-link" href="#program-section" hidden>View schools</a><span id="working" hidden>Working…</span></div>
+          <div id="messages" role="log" aria-live="polite"></div>
+          <div id="suggestions" class="suggestions">
+            <button data-query="Help me find college tennis programs that fit my goals.">Find matching schools</button>
+            <button data-prefill="Tell me about ">Explore a school</button>
+            <button data-prefill="Assess my athletic fit at ">Assess my fit</button>
+          </div>
+          <form id="chat-form">
+            <label class="sr-only" for="query">Message Roger</label>
+            <textarea id="query" rows="2" placeholder="Ask about schools, costs, or your athletic fit…" maxlength="12000" required></textarea>
+            <button id="send" class="primary" type="submit">Send</button>
+          </form>
+        </section>
+
+      <section id="program-section" hidden>
+        <div class="section-heading"><h2>Your top 5 schools</h2><span id="school-count" class="muted"></span></div>
+        <p id="shortlist-notice" class="muted"></p>
+        <div id="programs" class="program-grid"></div>
+      </section>
+      </div>
+    </div>
+  </main>
+  <dialog id="profile-dialog" aria-label="Your profile">
+      <div class="panel profile-panel">
         <div class="panel-heading"><h2>Your profile</h2><button id="edit-profile" class="quiet" aria-expanded="false" aria-controls="profile-form">Edit profile</button></div>
         <p id="profile-prompt" class="muted">Set your profile to get started.</p>
         <dl id="profile-summary"></dl>
@@ -53,30 +84,8 @@
           <button class="secondary" type="submit">Save profile</button>
         </form>
         <div id="reanalysis" hidden><p>Your profile changed. Update the analysis?</p><button id="reanalyze" class="secondary">Update analysis ↗</button></div>
-      </aside>
-      <div class="main-column">
-        <section class="conversation panel" aria-labelledby="chat-title">
-          <div class="panel-heading"><h2 id="chat-title">Recruiting</h2><a id="view-schools" class="results-link" href="#program-section" hidden>View schools</a><span id="working" hidden>Working…</span></div>
-          <div id="messages" role="log" aria-live="polite"></div>
-          <div id="suggestions" class="suggestions">
-            <button data-query="Help me find college tennis programs that fit my goals.">Find matching schools</button>
-            <button data-prefill="Tell me about ">Explore a school</button>
-            <button data-prefill="Assess my athletic fit at ">Assess my fit</button>
-          </div>
-          <form id="chat-form">
-            <label class="sr-only" for="query">Message Roger</label>
-            <textarea id="query" rows="2" placeholder="Ask about schools, costs, or your athletic fit…" maxlength="12000" required></textarea>
-            <button id="send" class="primary" type="submit">Send</button>
-          </form>
-        </section>
-
-      <section id="program-section" hidden>
-        <div class="section-heading"><h2>Shortlist schools</h2><span id="school-count" class="muted"></span><button id="restore-schools" class="quiet" hidden>Show hidden schools</button></div>
-        <div id="programs" class="program-grid"></div>
-      </section>
       </div>
-    </div>
-  </main>
+  </dialog>
   <dialog id="shortlist-drawer" aria-labelledby="shortlist-title">
     <div class="panel-heading"><h2 id="shortlist-title">Your shortlist</h2><button data-ui-control id="close-shortlist" class="quiet" autofocus>Close shortlist</button></div>
     <p id="shortlist-count" class="pill">0 SAVED</p>

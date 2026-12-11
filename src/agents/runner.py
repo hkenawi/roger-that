@@ -242,6 +242,17 @@ class RecruitingTurnRunner:
     ) -> TurnOutcome:
         """Allow the initial candidate and at most three feedback-driven revisions."""
         session: PlayerSession = context.session
+        normalized_query: str = " ".join(query.split()).rstrip("?").strip().casefold()
+        if normalized_query == RUNTIME.dialogue.HASSAN_QUESTION:
+            outcome.message = RUNTIME.dialogue.HASSAN_REPLY.value
+            outcome.review_status = RUNTIME.review.NOT_REQUIRED
+            session.history.append(
+                {
+                    "role": RUNTIME.roles.ASSISTANT.value,
+                    "content": outcome.message,
+                },
+            )
+            return outcome
         for iteration in range(RUNTIME.feedback_limit + 1):
             outcome.last_stage = RUNTIME.stages.GENERATING
             started: float = time.monotonic()
@@ -371,7 +382,19 @@ class RecruitingTurnRunner:
                     return outcome
                 if verdict.sufficient:
                     if candidate.kind == RUNTIME.answers.RECOMMENDATION:
-                        for program_id in candidate.program_ids:
+                        matching_ids: list[str] = list(candidate.program_ids)
+                        offset: int | None = 0
+                        while offset is not None:
+                            matching: ProgramSearch = find_matching_programs(
+                                context.dataset,
+                                session.profile,
+                                offset=offset,
+                            )
+                            matching_ids.extend(
+                                program.program_id for program in matching.programs
+                            )
+                            offset = matching.next_offset
+                        for program_id in dict.fromkeys(matching_ids):
                             if program_id not in session.shortlist:
                                 context.store.save_shortlist_entry(
                                     context.session_id,

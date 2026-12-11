@@ -2,10 +2,9 @@
    Untrusted chat/tool values are rendered as text, never inserted as HTML. */
 "use strict";
 const SESSION_KEY = "roger.session";
-const HIDDEN_SCHOOLS_KEY = "roger.hiddenSchools";
-const SCHOOL_CARD_LIMIT = 3;
+const SCHOOL_CARD_LIMIT = 5;
 const $ = (selector) => document.querySelector(selector);
-const state = { session: null, busy: false, pendingMessage: null, hiddenProgramIds: new Set() };
+const state = { session: null, busy: false, pendingMessage: null };
 const money = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
 const numericFields = new Set(["annual_budget", "singles_rating", "doubles_rating", "athletic_fit_weight", "academic_weight"]);
 const arrayFields = new Set(["states"]);
@@ -26,6 +25,8 @@ function setBusy(busy) {
   state.busy = busy;
   document.querySelectorAll("button, input, select, textarea").forEach(node => {if (!node.hasAttribute("data-ui-control")) node.disabled = busy;});
   $("#working").hidden = !busy;
+  const thinking = busy && state.pendingMessage !== null;
+  $("#roger-stage").classList.toggle("is-thinking", thinking);
   $("#send").textContent = busy ? "Working…" : "Send";
 }
 async function request(path, method = "GET", body) {
@@ -45,21 +46,8 @@ async function request(path, method = "GET", body) {
 }
 function basePath() {return `/api/sessions/${state.session.id}`;}
 function storeSessionId(id) {
-  state.hiddenProgramIds = new Set();
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(HIDDEN_SCHOOLS_KEY) || "null");
-    if (saved?.sessionId === id && Array.isArray(saved.programIds)) {
-      state.hiddenProgramIds = new Set(saved.programIds.filter(value => typeof value === "string"));
-    }
-  } catch (_) { /* Keep card preferences in memory if browser storage is unavailable. */ }
   try {sessionStorage.setItem(SESSION_KEY, id);} catch (_) {notice("Browser session storage is unavailable; a refresh will start over.");}
 }
-function saveHiddenSchools() {
-  try {
-    sessionStorage.setItem(HIDDEN_SCHOOLS_KEY, JSON.stringify({sessionId: state.session.id, programIds: [...state.hiddenProgramIds]}));
-  } catch (_) { /* Hiding cards still works for the current page. */ }
-}
-function formatAmount(amount) {return amount === null ? "Not available" : money.format(amount);}
 function renderMessages() {
   const container = $("#messages");
   container.replaceChildren();
@@ -174,67 +162,30 @@ function showFitAssessment(entry) {
 function renderPrograms() {
   const container = $("#programs");
   container.replaceChildren();
-  const visible = state.session.shortlist.filter(entry => !state.hiddenProgramIds.has(entry.program_id)).slice(0, SCHOOL_CARD_LIMIT);
-  const hiddenCount = state.session.shortlist.filter(entry => state.hiddenProgramIds.has(entry.program_id)).length;
-  $("#program-section").hidden = state.session.shortlist.length === 0;
-  $("#view-schools").hidden = state.session.shortlist.length === 0;
+  const schools = state.session.shortlist;
+  const visible = schools.slice(0, SCHOOL_CARD_LIMIT);
+  $("#program-section").hidden = !schools.length;
+  $("#view-schools").hidden = !schools.length;
   $("#view-schools").textContent = `View schools (${visible.length})`;
-  $("#school-count").textContent = `Showing ${visible.length} of ${state.session.shortlist.length} shortlist schools`;
-  $("#restore-schools").hidden = hiddenCount === 0;
-  if (!visible.length && state.session.shortlist.length) container.append(element("p", "empty", "All school cards are hidden. Your shortlist is unchanged."));
-  visible.forEach(entry => {
-    const comparison = entry.comparison;
-    const program = comparison.program;
+  $("#school-count").textContent = `${visible.length} of ${schools.length} saved`;
+  $("#shortlist-notice").textContent = schools.length > SCHOOL_CARD_LIMIT
+    ? "All other matching schools have been placed in your shortlist to view whenever you want."
+    : "These schools are saved in your shortlist. Open it whenever you want to explore the details.";
+  visible.forEach((entry, index) => {
     const card = element("article", "program-card");
-    card.append(element("span", "badge", `${program.team.toUpperCase()} · ${program.division}`));
-    const heading = element("div", "program-heading");
-    heading.append(element("h3", "", program.college));
-    const dismiss = element("button", "dismiss-school", "×");
-    dismiss.setAttribute("aria-label", `Hide ${program.college} (${program.team}) from front page`);
-    dismiss.title = "Hide from front page; keep in shortlist";
-    dismiss.addEventListener("click", () => {
-      if (state.busy) return;
-      state.hiddenProgramIds.add(program.id);
-      saveHiddenSchools();
-      renderPrograms();
+    card.append(element("span", "school-rank", String(index + 1).padStart(2, "0")));
+    const identity = element("div");
+    identity.append(element("h3", "", entry.college));
+    identity.append(element("span", "muted", `${entry.team}'s tennis · ${entry.comparison.program.division}`));
+    card.append(identity);
+    const view = element("button", "quiet", "View in shortlist ↗");
+    view.setAttribute("data-ui-control", "");
+    view.addEventListener("click", () => {
+      $("#shortlist-drawer").showModal();
+      const item = [...$("#shortlist").children].find(node => node.dataset.programId === entry.program_id);
+      item?.scrollIntoView({block: "start"});
     });
-    heading.append(dismiss);
-    card.append(heading);
-    if (comparison.temporary) card.append(element("p", "badge", "TEMPORARY COMPARISON · PROFILE UNCHANGED"));
-    comparison.institutions.forEach(member => {
-      const section = element("div", "institution");
-      section.append(element("p", "", member.institution.campus || `${member.institution.city || "Unknown city"}, ${member.institution.state || "Unknown state"}`));
-      section.append(element("p", "cost", formatAmount(member.cost.tuition_and_fees)));
-      section.append(element("p", "cost-label", `${member.cost.basis} tuition + required fees · ${member.cost.period}`));
-      section.append(element("p", "muted", `Food & housing: ${formatAmount(member.cost.food_and_housing)} (separate)`));
-      if (member.cost.budget !== null) section.append(element("p", "", `Budget check: ${member.cost.status} · Remaining: ${formatAmount(member.cost.budget_remaining)}`));
-      if (member.failures.length || member.unknowns.length) section.append(element("p", "muted", [...member.failures, ...member.unknowns].join(". ")));
-      if (member.matching_subjects.length) section.append(element("p", "muted", member.matching_subjects.slice(0, 3).map(subject => `${subject.subject} · ${subject.credential}`).join("; ") + " (reported completions)"));
-      card.append(section);
-    });
-    const ranking = entry.details.recommendation;
-    card.append(element("p", "ranking-score", `Recommendation score: ${formatScore(ranking.score)}`));
-    card.append(element("p", "muted", formatRankingBalance(ranking.academic_weight)));
-    if (ranking.academic.rankings.length) {
-      card.append(element("p", "muted", `Overall academics, ${ranking.academic.institution_name}: ${ranking.academic.rankings.map(record => `${record.publisher}: ${record.rank}${record.edition ? ` (${record.edition})` : ""}`).join("; ")}`));
-    }
-    ranking.unavailable_reasons.forEach(reason => card.append(element("p", "muted", reason)));
-    appendAthleticWarnings(card, entry.details.athletic_fit);
-    const button = element("button", "secondary", state.session.shortlist.some(entry => entry.program_id === program.id) ? "Saved to shortlist ✓" : "Save to shortlist +");
-    button.addEventListener("click", () => {
-      if (state.session.shortlist.some(entry => entry.program_id === program.id)) {
-        notice("This program is already saved. Edit its notes in your shortlist.");
-        return;
-      }
-      mutate(`/shortlist/${program.id}`, "PUT", {notes: ""});
-    });
-    const actions = element("div", "button-row");
-    const explore = element("button", "quiet", "Explore");
-    explore.addEventListener("click", () => sendMessage(`Tell me about ${program.college}'s ${program.team.toLowerCase()}'s tennis program and academics.`));
-    const assess = element("button", "quiet", "Assess fit");
-    assess.addEventListener("click", () => showFitAssessment(entry));
-    actions.append(explore, assess, button);
-    card.append(actions);
+    card.append(view);
     container.append(card);
   });
 }
@@ -246,6 +197,7 @@ function renderShortlist() {
   if (!state.session.shortlist.length) container.append(element("p", "empty", "Recommended schools will appear here automatically. You can also save schools individually."));
   state.session.shortlist.forEach(entry => {
     const card = element("div", "shortlist-item");
+    card.dataset.programId = entry.program_id;
     card.append(element("h3", "", entry.college));
     card.append(element("span", "muted", `${entry.team}'s program`));
     const details = entry.details;
@@ -374,6 +326,9 @@ $("#new-session").addEventListener("click", async () => {
 });
 function setProfileEditing(editing) {
   const panel = $(".profile-panel");
+  const dialog = $("#profile-dialog");
+  if (editing && !dialog.open) dialog.showModal();
+  if (!editing && dialog.open) dialog.close();
   $("#profile-form").hidden = !editing;
   $("#profile-summary").hidden = editing;
   $("#profile-prompt").hidden = editing;
@@ -383,18 +338,12 @@ function setProfileEditing(editing) {
   panel.scrollTop = 0;
   panel.classList.toggle("is-editing", editing);
   if (editing) $("#profile-form").elements.namedItem("name").focus({preventScroll: true});
-  else $("#edit-profile").focus({preventScroll: true});
+  else $("#open-profile").focus({preventScroll: true});
 }
 $("#edit-profile").addEventListener("click", () => {
   const editing = $("#profile-form").hidden;
   if (!editing) renderProfile();
   setProfileEditing(editing);
-});
-$("#restore-schools").addEventListener("click", () => {
-  if (state.busy) return;
-  state.hiddenProgramIds.clear();
-  saveHiddenSchools();
-  renderPrograms();
 });
 $("#open-shortlist").addEventListener("click", () => $("#shortlist-drawer").showModal());
 $("#close-shortlist").addEventListener("click", () => $("#shortlist-drawer").close());
@@ -402,6 +351,8 @@ document.querySelectorAll("[data-prefill]").forEach(button => button.addEventLis
   $("#query").value = button.dataset.prefill;
   $("#query").focus();
 }));
+$("#open-profile").addEventListener("click", () => setProfileEditing(true));
+$("#profile-dialog").addEventListener("cancel", event => {event.preventDefault(); renderProfile(); setProfileEditing(false);});
 async function initialize() {
   setBusy(true);
   try {

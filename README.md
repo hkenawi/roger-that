@@ -24,7 +24,7 @@ and sessions disappear when the backend restarts. No live research or email send
 
 ## Usage
 
-Use Edit profile to balance academics against tennis strength, then choose how much athletic fit contributes to recommendations. Both sliders default to 50%. Select Assess fit on a school for singles, doubles and combined details.
+The app opens directly to the recruiting chat. Use Set profile in the header to enter or edit your preferences. Your profile balances academics against tennis strength and controls how much athletic fit contributes to recommendations. Both sliders default to 50%. The recruiting room pairs an animated Roger bobblehead with chat, shows five compact school results, and saves all eligible matching schools after approved recommendations. Open the shortlist for details, notes, and Assess fit. Your profile remains editable from the header. Reduced-motion preferences disable continuous animation.
 
 Try these three queries in sequence:
 

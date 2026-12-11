@@ -13,6 +13,7 @@ from fastapi import (
 )
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from fastapi.staticfiles import StaticFiles
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
@@ -100,6 +101,11 @@ def create_application(
     )
     application.add_middleware(HttpTraceMiddleware)
     application.include_router(ROUTER)
+    application.mount(
+        "/assets",
+        StaticFiles(directory=frontend / "assets"),
+        name="assets",
+    )
 
     @application.exception_handler(KeyError)
     async def report_missing_session(request: Request, error: KeyError) -> JSONResponse:
