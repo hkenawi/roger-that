@@ -11,7 +11,7 @@
 ## Application and deployed agent
 
 **Deployed app:** https://roger-that-git-605731216879.europe-west1.run.app/
-(deployment URL recorded in [submission.json](submission.json)).
+(It takes some time to load due to a hevay dataset. Please be patient.)
 
 Roger is a college-tennis recruiting agent. Recruits set a profile, discover
 programs matching their academic, financial, and athletic requirements, compare
