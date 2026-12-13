@@ -150,12 +150,12 @@ explicit failure response rather than an unreviewed recommendation.
 
 ## Grader walkthrough
 
-Start by setting the profile, then complete the three tasks below in the same
-browser tab. Send each quoted prompt using the chat box and wait for the response.
+Complete all seven steps in the same browser tab. Send each quoted prompt using
+the chat box and wait for the response.
 Exact wording varies across model runs; the expected facts and state changes are
 the checks. A turn has a configured deadline of at most 120 seconds.
 
-### Start: set the recruit's profile
+### Step 1: set the recruit's profile
 
 1. [Open Roger](https://roger-that-git-605731216879.europe-west1.run.app/).
    If reusing an existing session, click **New session** and confirm.
@@ -173,83 +173,79 @@ the checks. A turn has a configured deadline of at most 120 seconds.
    | Subject / major | Computer Science |
    | Annual tuition + required fees ceiling | 60000 |
    | Residency state | TX |
-   | Preferred / required states | TX |
+   | Preferred / required states | TX, CA, FL, NY |
    | Location preference | Required |
    | Required divisions | Leave all unchecked (any division) |
 
 3. Click **Save profile**. The dialog closes and a **Profile saved.** notice
-   appears. Playing goals and the precise degree credential will be supplied in
-   the first chat prompt because the form does not expose those fields.
+   appears. The form omits the degree credential and playing goals. You'll
+   supply both in step 2.
 
-### Task 1: discover matching programs
+### Step 2: discover matching programs
 
-Send:
+**First prompt**
 
-> Using my saved profile, find up to five matching men's tennis programs. I am a
-> freshman recruit seeking an undergraduate bachelor's degree in Computer Science.
-> My singles goal is to compete for a roster place; my doubles goal is undecided.
-> Rank singles and doubles equally, and neither is a must-play requirement. Keep
-> my saved Texas requirement and $60,000 annual tuition-and-required-fees ceiling.
+> I'm an incoming freshman pursuing a bachelor's degree. Can you find me up to
+> five schools that match my saved profile?
 
-**Expected:** Roger saves the additional profile details and returns eligible
-programs in recommendation-score order, with evidence and limitations. Results
-should respect the men's team, Texas, bachelor's/Computer Science, and budget
-requirements. The fixed evaluation scenario includes eligible options such as
-Baylor and Abilene Christian; the exact prose can vary. Recommendations show an
-overall recommendation score rather than presenting athletic fit as a probability.
+**Expected:** Roger asks which matters more to you, singles or doubles.
+You shouldn't need to repeat anything you entered in the profile form.
 
-Click **View schools** to inspect results, then **Shortlist**. Eligible matching
-programs are automatically saved after an approved recommendation, so the shortlist
-can contain more than the five displayed results. Expand a completed **Tool call**
-entry to inspect actual arguments and results, including profile updates and
-`find_matching_programs`.
+**Reply to Roger's question**
 
-### Task 2: compare Baylor with a temporary budget
+> Singles and doubles matter equally to me. I want to compete for a singles
+> roster spot, but I'm undecided about doubles. Neither is a must-play requirement.
 
-Close any dialog and send:
+**Expected:** Roger saves your answers and resumes the search without another
+prompt. Click **View schools** to see up to five men's tennis programs ranked by
+recommendation score. Each school should offer a bachelor's degree in Computer
+Science, be in TX, CA, FL, or NY, and meet the $60,000 tuition and fees ceiling.
 
-> Compare my singles and doubles evidence with Baylor University's men's tennis
-> program. What if my annual tuition-and-required-fees ceiling were $50,000? Keep
-> this hypothetical and do not update my profile. Explain the budget result and
-> compare singles and doubles separately.
+Expand the completed `find_matching_programs` **Tool call**. Note the first
+school's name and the annual tuition and fees for each result. You'll use the
+same top school in steps 3 and 4 and compare costs again in step 7.
 
-**Expected:** The snapshot tuition and required fees are $58,100, exceeding the
-hypothetical ceiling by **$8,100**. Roger separates singles and doubles evidence
-and avoids guaranteeing playing time. Expand the comparison tool entry to inspect
-the temporary inputs and calculated results. Click **Set profile**: the confirmed
-budget must still be **$60,000**. Press **Escape** to close without editing.
+### Step 3: assess athletic fit at the top school
 
-### Task 3: save notes, update the profile, and request fresh analysis
+> How do I compare with the men's tennis team at your first recommendation?
+> Walk me through singles and doubles separately. How close am I to competing
+> for a singles roster spot?
 
-1. Send:
+**Expected:** Check that `compare_recruit_with_program` uses the first school
+from step 2. Roger compares your singles UTR of 11 and doubles UTR of 12 with
+the available team benchmarks, explains any gaps, and flags missing evidence.
+The comparison should avoid promising a roster spot or playing time.
 
-   > Save Baylor University's men's tennis program to my shortlist with the note
-   > "Ask about Computer Science".
+### Step 4: explore the same school
 
-   **Expected:** **Shortlist** shows Baylor once with that note, even if task 1
-   already saved it. Refresh the same tab and check that the note, chat history,
-   and profile remain while the backend session is alive.
+> What else can you tell me about that school? Where is it, what do you know
+> about its Computer Science program, and who coaches the men's tennis team?
 
-2. Close the shortlist and send:
+**Expected:** Inspect `read_program_evidence` to confirm Roger looked up the
+same school. Check the location, academic offerings, and coaching details
+against the tool output. Roger should flag any details the dataset lacks.
 
-   > Change my confirmed budget to $45,000 and my singles UTR to 11.2. Just save
-   > these changes for now; do not run a new search or comparison yet.
+### Step 5: lower the budget through chat
 
-   **Expected:** Roger saves both changes through `update_player_profile`,
-   acknowledges them, and offers fresh analysis without automatically running it.
-   Open **Set profile** to confirm **45000** and **11.2**, then press **Escape**.
+> Lower my annual tuition and required fees ceiling to $35,000. Save that
+> change for now and wait before running another search.
 
-3. Send:
+**Expected:** Roger calls `update_player_profile` and offers to refresh the
+analysis without running a search. Open **Set profile** and confirm the ceiling
+is **35000** and the other fields are unchanged. Press **Escape** to close.
 
-   > Now find matching programs again using my updated confirmed profile.
+### Step 6: repeat the search with the updated profile
 
-   **Expected:** Roger uses the $45,000 ceiling and singles UTR 11.2. Baylor must
-   not be recommended as an eligible match because its $58,100 snapshot fees exceed
-   that ceiling by **$13,100**. Saved shortlist entries are retained, so Baylor may
-   remain there with its note; shortlist membership does not mean current
-   eligibility. Inspect the new search's tool results and answer to verify the
-   updated recommendations.
+> Yes, please rerun the search and show me up to five matching schools.
 
-These tasks exercise structured outputs and reviewed answers, trusted state,
-SDK hooks, inspectable tool calls, and confirmed versus hypothetical updates.
-Backend logs provide the separate OpenTelemetry trace evidence described above.
+**Expected:** Inspect the new `find_matching_programs` result. Every eligible
+program must now cost **$35,000 or less** in annual tuition and required fees.
+
+### Step 7: compare the two searches
+
+> What changed from the first search?
+
+**Expected:** Roger identifies which schools stayed, dropped out, or appeared
+for the first time. Check the results from steps 2 and 6. Any school above the
+new ceiling should drop out, even if it remains on the shortlist. If the results
+are unchanged, Roger should explain how the original schools still fit the budget.
