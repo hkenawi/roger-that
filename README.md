@@ -73,10 +73,12 @@ Both agents have explicit Pydantic output types. The generator returns
 `CriticVerdict` with a sufficiency decision and feedback. These are declared using
 `Agent(output_type=...)` and validated by the runner before use.
 
-**Code:** [schemas](src/agents/models.py),
-[generator configuration](src/agents/generator/agent.py),
-[critic configuration](src/agents/critic/agent.py), and
-[runner validation](src/agents/runner.py).
+**Code**
+
+- [`src/agents/models.py`](src/agents/models.py)
+- [`src/agents/generator/agent.py`](src/agents/generator/agent.py)
+- [`src/agents/critic/agent.py`](src/agents/critic/agent.py)
+- [`src/agents/runner.py`](src/agents/runner.py)
 
 ### 2. RunContext/State
 
@@ -88,9 +90,12 @@ session. The store retains confirmed profile data, conversation history, shortli
 entries, and assessment snapshots. Temporary comparisons use a copy of the profile.
 This is in-memory session state, not durable memory across independent sessions.
 
-**Code:** [RecruitingContext and tool wrappers](src/agents/generator/tools.py),
-[session store](src/memory/store.py), [state models](src/memory/models.py), and
-[temporary comparisons](src/recruiting_data/comparisons.py).
+**Code**
+
+- [`src/agents/generator/tools.py`](src/agents/generator/tools.py)
+- [`src/memory/store.py`](src/memory/store.py)
+- [`src/memory/models.py`](src/memory/models.py)
+- [`src/recruiting_data/comparisons.py`](src/recruiting_data/comparisons.py)
 
 ### 3. Hooks
 
@@ -104,9 +109,11 @@ Roger also removes em dashes from generated messages through the
 output-validation hook, distinct from the SDK lifecycle hooks above; it runs
 before review and storage and preserves the user's original messages.
 
-**Code:** [SDK hooks](src/observability/hooks.py),
-[hook registration](src/agents/runner.py), and
-[message validator](src/agents/models.py).
+**Code**
+
+- [`src/observability/hooks.py`](src/observability/hooks.py)
+- [`src/agents/runner.py`](src/agents/runner.py)
+- [`src/agents/models.py`](src/agents/models.py)
 
 ### 4. Observability: OpenTelemetry, without Langfuse integration
 
@@ -128,9 +135,12 @@ Tracing is enabled by default and can be disabled with
 outcomes; revisions occur only when needed. Full messages and model reasoning are
 not exported.
 
-**Code:** [export and instrumentation](src/observability/tracing.py),
-[HTTP tracing](src/observability/http.py), [SDK hooks](src/observability/hooks.py),
-and [span/event vocabulary](src/observability/constants.py).
+**Code**
+
+- [`src/observability/tracing.py`](src/observability/tracing.py)
+- [`src/observability/http.py`](src/observability/http.py)
+- [`src/observability/hooks.py`](src/observability/hooks.py)
+- [`src/observability/constants.py`](src/observability/constants.py)
 
 ### 5. Generator/Critic pattern
 
@@ -143,10 +153,12 @@ three revisions. Only accepted substantive answers are published. Interview-only
 clarifications can skip critic review. Deadline and reviewer failures produce an
 explicit failure response rather than an unreviewed recommendation.
 
-**Code:** [review loop](src/agents/runner.py),
-[generator](src/agents/generator/agent.py),
-[critic](src/agents/critic/agent.py), and
-[critic instructions](src/agents/critic/instructions.md).
+**Code**
+
+- [`src/agents/runner.py`](src/agents/runner.py)
+- [`src/agents/generator/agent.py`](src/agents/generator/agent.py)
+- [`src/agents/critic/agent.py`](src/agents/critic/agent.py)
+- [`src/agents/critic/instructions.md`](src/agents/critic/instructions.md)
 
 ## Grader walkthrough
 
