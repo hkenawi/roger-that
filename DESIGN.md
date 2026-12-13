@@ -9,7 +9,7 @@ I built roger with the highschool junior/senior/transfer student in mind. They c
 ## The technical design
 Before I get into this I want to preface how I manually created my data and how this would actually differ in production. I, along with my good friend Codex, manually scraped information for a hundred or so schools from tuition cost, roster, player UTRs (universal tennis rating), location, majors offered, etc etc. The reason I did this is because the API that would give me the tennis data wasn't free. The purpose of this for now is to show functionality and not necessarily get it perfectly working for a real user base. 
 
-Okay, now, to the technical design. I decided to go with a generator-critic design, mainly because I wanted to try it out but also because it posed an interesting way of ensuring that roger did not mix up tool calls for similar questions. The question "Can I compete at school X" could be interpreted similarly to "Where can I compete", however, the tool-list I have defined in my README.md would solve these queries completely differently. The critic is then there to ensure that roger's response is relevant to the user's query. 
+Okay, now, to the technical design. I wanted an application where the user can use their profile as "constraints" when finding the optimal school for them, hence, the ability to manually enter in a profile and the inclusion of tools that update the profile. I decided to go with a generator-critic design, mainly because I wanted to try it out but also because it posed an interesting way of ensuring that roger did not mix up tool calls for similar questions. The question "Can I compete at school X" could be interpreted similarly to "Where can I compete", however, the tool-list I have defined in my README.md would solve these queries completely differently. The critic is then there to ensure that roger's response is relevant to the user's query. 
 
 I also included traces for every event in my application including:
 1. requests
@@ -19,6 +19,15 @@ I also included traces for every event in my application including:
 5. profile/shortlist changes
 6. timeouts/errors
 7. start/shut down
+
+### Flow
+user -> roger -> tool selection/output -> roger/answer generation -> critic
+```
+if critic says yes:
+    return roger_message
+elif critic says no:
+    return repeat_cycle
+```
 
 ## Judging agent delivery
 There are a few ways to judge the agents delivery. 
